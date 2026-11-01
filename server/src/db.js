@@ -19,6 +19,25 @@ db.pragma('foreign_keys = ON');
 
 // Schéma de la base de données
 db.exec(`
+  -- Profils (un par membre du foyer — chacun a son propre suivi)
+  CREATE TABLE IF NOT EXISTS profiles (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    name                TEXT NOT NULL,
+    avatar              TEXT,                 -- emoji
+    color               TEXT,                 -- couleur d'accent (hex)
+    sex                 TEXT,                 -- F | M
+    birth_date          TEXT,                 -- AAAA-MM-JJ
+    height_cm           REAL,
+    weight_kg           REAL,
+    smoker              INTEGER DEFAULT 0,    -- 0 | 1
+    family_history      TEXT,                 -- antécédents familiaux (texte libre)
+    notes               TEXT,
+    last_mammography    TEXT,                 -- date du dernier dépistage du sein
+    last_cervical       TEXT,                 -- date du dernier frottis / test HPV
+    last_colorectal     TEXT,                 -- date du dernier dépistage colorectal
+    created_at          TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
   -- Suivi de santé : mesures (poids, tension, glycémie, etc.)
   CREATE TABLE IF NOT EXISTS measurements (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -91,25 +110,6 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_blood_results_test ON blood_results(blood_test_id);
 
-  -- Profil de l'utilisateur (une seule ligne, id = 1)
-  CREATE TABLE IF NOT EXISTS profile (
-    id                  INTEGER PRIMARY KEY CHECK (id = 1),
-    sex                 TEXT,                 -- F | M
-    birth_date          TEXT,                 -- AAAA-MM-JJ
-    height_cm           REAL,
-    weight_kg           REAL,
-    smoker              INTEGER DEFAULT 0,    -- 0 | 1
-    family_history      TEXT,                 -- antécédents familiaux (texte libre)
-    notes               TEXT,
-    last_mammography    TEXT,                 -- date du dernier dépistage du sein
-    last_cervical       TEXT,                 -- date du dernier frottis / test HPV
-    last_colorectal     TEXT,                 -- date du dernier dépistage colorectal
-    activity_type       TEXT,                 -- type(s) d'activité (marche, natation, vélo…)
-    activity_frequency  TEXT,                 -- fréquence (ex : 3 fois/semaine)
-    activity_duration   TEXT                  -- durée par séance (ex : 45 min)
-  );
-  INSERT OR IGNORE INTO profile (id) VALUES (1);
-
   -- Rapports de radiologie (radio, écho, IRM, scanner, etc.)
   CREATE TABLE IF NOT EXISTS radiology_reports (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -124,14 +124,7 @@ db.exec(`
     filename    TEXT,                   -- nom du fichier d'origine
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
   );
-`);
 
-// Migrations : ajoute les colonnes manquantes si la DB existait avant ces champs
-for (const col of ['activity_type TEXT', 'activity_frequency TEXT', 'activity_duration TEXT']) {
-  try { db.exec(`ALTER TABLE profile ADD COLUMN ${col}`); } catch { /* déjà existante */ }
-}
-
-db.exec(`
   -- Activités physiques (plusieurs par profil)
   CREATE TABLE IF NOT EXISTS profile_activities (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -140,16 +133,101 @@ db.exec(`
     duration   TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+`);
 
-  -- Valeurs usuelles personnalisées (priorité maximale sur catalogue et PDF)
+// --- Migration multi-profils -----------------------------------------------
+// Ajoute profile_id à toutes les tables de données personnelles, migre
+// l'ancien profil unique (table `profile`, id = 1) vers un premier profil,
+// et rattache toutes les données existantes à ce profil.
+const PROFILE_SCOPED_TABLES = [
+  'measurements', 'bilans', 'appointments', 'summaries',
+  'blood_tests', 'radiology_reports', 'profile_activities',
+];
+for (const table of PROFILE_SCOPED_TABLES) {
+  try { db.exec(`ALTER TABLE ${table} ADD COLUMN profile_id INTEGER REFERENCES profiles(id) ON DELETE CASCADE`); } catch { /* déjà existante */ }
+}
+
+const profilesCount = db.prepare('SELECT COUNT(*) AS n FROM profiles').get().n;
+if (profilesCount === 0) {
+  const hasOldProfileTable = db
+    .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'profile'`)
+    .get();
+  let defaultProfileId = null;
+
+  if (hasOldProfileTable) {
+    const old = db.prepare('SELECT * FROM profile WHERE id = 1').get();
+    if (old) {
+      const r = db
+        .prepare(
+          `INSERT INTO profiles
+             (name, avatar, sex, birth_date, height_cm, weight_kg, smoker, family_history, notes,
+              last_mammography, last_cervical, last_colorectal)
+           VALUES ('Profil principal', '👤', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          old.sex, old.birth_date, old.height_cm, old.weight_kg, old.smoker,
+          old.family_history, old.notes, old.last_mammography, old.last_cervical, old.last_colorectal
+        );
+      defaultProfileId = r.lastInsertRowid;
+
+      // Les anciennes activités physiques (colonnes sur `profile`) n'ont pas
+      // d'équivalent direct dans profile_activities : si la table est vide,
+      // on les reporte sous forme d'une entrée.
+      if (old.activity_type) {
+        const hasActivities = db.prepare('SELECT COUNT(*) AS n FROM profile_activities').get().n;
+        if (hasActivities === 0) {
+          db.prepare(
+            'INSERT INTO profile_activities (activity_type, frequency, duration, profile_id) VALUES (?, ?, ?, ?)'
+          ).run(old.activity_type, old.activity_frequency, old.activity_duration, defaultProfileId);
+        }
+      }
+    }
+    db.exec('DROP TABLE profile');
+  }
+
+  if (!defaultProfileId) {
+    defaultProfileId = db
+      .prepare(`INSERT INTO profiles (name, avatar) VALUES ('Profil principal', '👤')`)
+      .run().lastInsertRowid;
+  }
+
+  for (const table of PROFILE_SCOPED_TABLES) {
+    db.prepare(`UPDATE ${table} SET profile_id = ? WHERE profile_id IS NULL`).run(defaultProfileId);
+  }
+}
+
+// --- Valeurs usuelles personnalisées (priorité maximale sur catalogue et PDF) ---
+// Clé composée (profile_id, marker) : chaque profil a ses propres valeurs usuelles.
+const mrInfo = db.prepare(`PRAGMA table_info(marker_references)`).all();
+const mrExists = mrInfo.length > 0;
+const mrHasProfileId = mrInfo.some((c) => c.name === 'profile_id');
+
+if (mrExists && !mrHasProfileId) {
+  db.exec('ALTER TABLE marker_references RENAME TO marker_references_old');
+}
+db.exec(`
   CREATE TABLE IF NOT EXISTS marker_references (
-    marker     TEXT PRIMARY KEY,
+    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    marker     TEXT NOT NULL,
     theme      TEXT,
     unit       TEXT,
     ref_min    REAL,
     ref_max    REAL,
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (profile_id, marker)
   );
 `);
+if (mrExists && !mrHasProfileId) {
+  const firstProfileId = db.prepare('SELECT id FROM profiles ORDER BY id ASC LIMIT 1').get()?.id;
+  if (firstProfileId) {
+    const oldRows = db.prepare('SELECT * FROM marker_references_old').all();
+    const ins = db.prepare(
+      `INSERT OR IGNORE INTO marker_references (profile_id, marker, theme, unit, ref_min, ref_max, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    );
+    for (const r of oldRows) ins.run(firstProfileId, r.marker, r.theme, r.unit, r.ref_min, r.ref_max, r.updated_at);
+  }
+  db.exec('DROP TABLE marker_references_old');
+}
 
 export default db;

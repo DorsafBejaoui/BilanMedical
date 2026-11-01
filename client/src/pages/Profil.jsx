@@ -12,9 +12,12 @@ const FREQUENCIES = [
 ];
 const DURATIONS = ['Moins de 30 min', '30 min', '45 min', '1 h', '1 h 30', '2 h ou plus'];
 
+const AVATAR_CHOICES = ['👤', '👩', '👨', '👧', '👦', '👵', '👴', '🧑', '👶', '🐶', '🐱', '⭐'];
+
 const emptyActivity = () => ({ activity_type: '', frequency: '', duration: '' });
 
 const empty = {
+  name: '', avatar: '👤',
   sex: '', birth_date: '', height_cm: '', weight_kg: '', smoker: 0,
   family_history: '', notes: '', last_mammography: '', last_cervical: '', last_colorectal: '',
 };
@@ -110,7 +113,7 @@ function ActivitySection() {
   );
 }
 
-export default function Profil() {
+export default function Profil({ onProfileUpdated }) {
   const [form, setForm] = useState(empty);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState(null);
@@ -124,9 +127,12 @@ export default function Profil() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (!form.name.trim()) { setError('Le nom est requis'); return; }
     try {
       await api.profile.update({ ...form, smoker: form.smoker ? 1 : 0 });
       setSaved(true);
+      setError(null);
+      onProfileUpdated?.();
     } catch (err) { setError(err.message); }
   };
 
@@ -144,6 +150,25 @@ export default function Profil() {
       {error && <p className="error">{error}</p>}
 
       <form onSubmit={submit} className="form panel" style={{ maxWidth: 640 }}>
+        <label>
+          Nom du profil
+          <input value={form.name} onChange={(e) => set('name', e.target.value)} required />
+        </label>
+
+        <label>Avatar</label>
+        <div className="avatar-picker">
+          {AVATAR_CHOICES.map((a) => (
+            <button
+              type="button"
+              key={a}
+              className={`avatar-choice${form.avatar === a ? ' selected' : ''}`}
+              onClick={() => set('avatar', a)}
+            >
+              {a}
+            </button>
+          ))}
+        </div>
+
         <div className="form-row">
           <label>
             Sexe

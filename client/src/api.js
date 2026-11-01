@@ -1,7 +1,23 @@
 // Petit client HTTP pour l'API BilanMedical
+const PROFILE_KEY = 'bms_current_profile_id';
+
+export function getCurrentProfileId() {
+  const v = localStorage.getItem(PROFILE_KEY);
+  return v ? Number(v) : null;
+}
+
+export function setCurrentProfileId(id) {
+  if (id == null) localStorage.removeItem(PROFILE_KEY);
+  else localStorage.setItem(PROFILE_KEY, String(id));
+}
+
 async function request(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  const profileId = getCurrentProfileId();
+  if (profileId) headers['X-Profile-Id'] = String(profileId);
+
   const res = await fetch(`/api${path}`, {
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     ...options,
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
@@ -13,7 +29,27 @@ async function request(path, options = {}) {
   return res.json();
 }
 
+// Variante pour les requêtes multipart (FormData) : même en-tête de profil,
+// sans Content-Type (laissé au navigateur pour la boundary).
+async function uploadRequest(path, formData) {
+  const headers = {};
+  const profileId = getCurrentProfileId();
+  if (profileId) headers['X-Profile-Id'] = String(profileId);
+  const res = await fetch(`/api${path}`, { method: 'POST', headers, body: formData });
+  if (!res.ok) {
+    const msg = await res.json().catch(() => ({}));
+    throw new Error(msg.error || `Erreur ${res.status}`);
+  }
+  return res.json();
+}
+
 export const api = {
+  profiles: {
+    list: () => request('/profiles'),
+    create: (body) => request('/profiles', { method: 'POST', body }),
+    update: (id, body) => request(`/profiles/${id}`, { method: 'PUT', body }),
+    remove: (id) => request(`/profiles/${id}`, { method: 'DELETE' }),
+  },
   list: (resource) => request(`/${resource}`),
   get: (resource, id) => request(`/${resource}/${id}`),
   create: (resource, body) => request(`/${resource}`, { method: 'POST', body }),
@@ -45,20 +81,13 @@ export const api = {
       importCsv: async (file) => {
         const fd = new FormData();
         fd.append('file', file);
-        const res = await fetch('/api/blood/references/import', { method: 'POST', body: fd });
-        if (!res.ok) { const m = await res.json().catch(() => ({})); throw new Error(m.error || `Erreur ${res.status}`); }
-        return res.json();
+        return uploadRequest('/blood/references/import', fd);
       },
     },
     importPdf: async (file) => {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/api/blood/import', { method: 'POST', body: fd });
-      if (!res.ok) {
-        const m = await res.json().catch(() => ({}));
-        throw new Error(m.error || `Erreur ${res.status}`);
-      }
-      return res.json();
+      return uploadRequest('/blood/import', fd);
     },
   },
   radiology: {
@@ -69,12 +98,7 @@ export const api = {
     importPdf: async (file) => {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/api/radiology/import', { method: 'POST', body: fd });
-      if (!res.ok) {
-        const m = await res.json().catch(() => ({}));
-        throw new Error(m.error || `Erreur ${res.status}`);
-      }
-      return res.json();
+      return uploadRequest('/radiology/import', fd);
     },
   },
 };

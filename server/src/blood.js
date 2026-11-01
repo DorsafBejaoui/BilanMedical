@@ -16,9 +16,9 @@ const upload = multer({
 // scan (image) sans couche de texte exploitable → on bascule sur l'OCR.
 const MIN_NATIVE_TEXT_LENGTH = 20;
 
-// Récupère un rapport complet avec ses résultats
-function getTest(id) {
-  const test = db.prepare('SELECT * FROM blood_tests WHERE id = ?').get(id);
+// Récupère un rapport complet avec ses résultats (du profil donné)
+function getTest(id, profileId) {
+  const test = db.prepare('SELECT * FROM blood_tests WHERE id = ? AND profile_id = ?').get(id, profileId);
   if (!test) return null;
   test.results = db
     .prepare('SELECT * FROM blood_results WHERE blood_test_id = ? ORDER BY theme, marker')
@@ -52,24 +52,25 @@ export function statusOf(value, min, max) {
   return 'normal';
 }
 
-// Charge les valeurs usuelles personnalisées (priorité maximale)
-function getUserRefs() {
+// Charge les valeurs usuelles personnalisées (priorité maximale) du profil donné
+function getUserRefs(profileId) {
   const map = new Map();
-  for (const r of db.prepare('SELECT * FROM marker_references').all()) map.set(r.marker, r);
+  for (const r of db.prepare('SELECT * FROM marker_references WHERE profile_id = ?').all(profileId)) map.set(r.marker, r);
   return map;
 }
 
 // Construit le résumé par thème (réutilisé par /summary et le tableau de bord)
-export function getSummary() {
-  const userRefs = getUserRefs();
+export function getSummary(profileId) {
+  const userRefs = getUserRefs(profileId);
   const rows = db
     .prepare(
       `SELECT br.theme, br.marker, br.unit, br.ref_min, br.ref_max, br.value, bt.date
        FROM blood_results br
        JOIN blood_tests bt ON bt.id = br.blood_test_id
+       WHERE bt.profile_id = ?
        ORDER BY br.theme, br.marker, bt.date ASC`
     )
-    .all();
+    .all(profileId);
 
   const themes = new Map();
   for (const r of rows) {
@@ -110,8 +111,8 @@ export function getSummary() {
 }
 
 // Liste à plat des marqueurs hors plage (dernière valeur), pour le tableau de bord
-export function outOfRangeMarkers() {
-  return getSummary().flatMap((g) =>
+export function outOfRangeMarkers(profileId) {
+  return getSummary(profileId).flatMap((g) =>
     g.markers
       .filter((m) => m.status !== 'normal')
       .map((m) => ({
@@ -267,7 +268,7 @@ function extractFromText(text) {
 router.get('/catalog', (req, res) => res.json(CATALOG));
 
 router.get('/tests', (req, res) => {
-  const tests = db.prepare('SELECT * FROM blood_tests ORDER BY date DESC').all();
+  const tests = db.prepare('SELECT * FROM blood_tests WHERE profile_id = ? ORDER BY date DESC').all(req.profileId);
   for (const t of tests) {
     t.results = db
       .prepare('SELECT * FROM blood_results WHERE blood_test_id = ? ORDER BY theme, marker')
@@ -281,16 +282,16 @@ router.post('/tests', (req, res) => {
   if (!date) return res.status(400).json({ error: 'La date est obligatoire' });
   const tx = db.transaction(() => {
     const info = db
-      .prepare('INSERT INTO blood_tests (date, lab, doctor, notes) VALUES (?, ?, ?, ?)')
-      .run(date, lab || null, doctor || null, notes || null);
+      .prepare('INSERT INTO blood_tests (date, lab, doctor, notes, profile_id) VALUES (?, ?, ?, ?, ?)')
+      .run(date, lab || null, doctor || null, notes || null, req.profileId);
     insertResults(info.lastInsertRowid, results);
     return info.lastInsertRowid;
   });
-  res.status(201).json(getTest(tx()));
+  res.status(201).json(getTest(tx(), req.profileId));
 });
 
 router.put('/tests/:id', (req, res) => {
-  const existing = db.prepare('SELECT id FROM blood_tests WHERE id = ?').get(req.params.id);
+  const existing = db.prepare('SELECT id FROM blood_tests WHERE id = ? AND profile_id = ?').get(req.params.id, req.profileId);
   if (!existing) return res.status(404).json({ error: 'Introuvable' });
   const { date, lab, doctor, notes, results } = req.body;
   const tx = db.transaction(() => {
@@ -301,22 +302,22 @@ router.put('/tests/:id', (req, res) => {
     insertResults(req.params.id, results);
   });
   tx();
-  res.json(getTest(req.params.id));
+  res.json(getTest(req.params.id, req.profileId));
 });
 
 router.delete('/tests/:id', (req, res) => {
-  const info = db.prepare('DELETE FROM blood_tests WHERE id = ?').run(req.params.id);
+  const info = db.prepare('DELETE FROM blood_tests WHERE id = ? AND profile_id = ?').run(req.params.id, req.profileId);
   if (info.changes === 0) return res.status(404).json({ error: 'Introuvable' });
   res.status(204).end();
 });
 
-router.get('/summary', (req, res) => res.json(getSummary()));
+router.get('/summary', (req, res) => res.json(getSummary(req.profileId)));
 
 // --- Valeurs usuelles personnalisées ---------------------------------------
 
 // Renvoie la liste fusionnée catalogue + overrides utilisateur
 router.get('/references', (req, res) => {
-  const userRefs = getUserRefs();
+  const userRefs = getUserRefs(req.profileId);
   const merged = [];
   for (const theme of CATALOG) {
     for (const m of theme.markers) {
@@ -341,13 +342,14 @@ router.put('/references/:marker', (req, res) => {
   const marker = decodeURIComponent(req.params.marker);
   const { unit, ref_min, ref_max, theme } = req.body;
   db.prepare(`
-    INSERT INTO marker_references (marker, theme, unit, ref_min, ref_max, updated_at)
-    VALUES (?, ?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(marker) DO UPDATE SET
+    INSERT INTO marker_references (profile_id, marker, theme, unit, ref_min, ref_max, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(profile_id, marker) DO UPDATE SET
       theme = excluded.theme, unit = excluded.unit,
       ref_min = excluded.ref_min, ref_max = excluded.ref_max,
       updated_at = excluded.updated_at
   `).run(
+    req.profileId,
     marker,
     theme || null,
     unit || null,
@@ -358,7 +360,8 @@ router.put('/references/:marker', (req, res) => {
 });
 
 router.delete('/references/:marker', (req, res) => {
-  db.prepare('DELETE FROM marker_references WHERE marker = ?').run(decodeURIComponent(req.params.marker));
+  db.prepare('DELETE FROM marker_references WHERE marker = ? AND profile_id = ?')
+    .run(decodeURIComponent(req.params.marker), req.profileId);
   res.status(204).end();
 });
 
@@ -384,9 +387,9 @@ router.post('/references/import', upload.single('file'), (req, res) => {
   const toNum = (s) => { if (!s) return null; const n = parseFloat(s.replace(',', '.')); return isNaN(n) ? null : n; };
 
   const upsert = db.prepare(`
-    INSERT INTO marker_references (marker, theme, unit, ref_min, ref_max, updated_at)
-    VALUES (?, ?, ?, ?, ?, datetime('now'))
-    ON CONFLICT(marker) DO UPDATE SET
+    INSERT INTO marker_references (profile_id, marker, theme, unit, ref_min, ref_max, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+    ON CONFLICT(profile_id, marker) DO UPDATE SET
       theme = excluded.theme, unit = excluded.unit,
       ref_min = excluded.ref_min, ref_max = excluded.ref_max,
       updated_at = excluded.updated_at
@@ -404,7 +407,7 @@ router.post('/references/import', upload.single('file'), (req, res) => {
       const ref_max = iMax >= 0 ? toNum(cols[iMax]) : null;
       const unit    = iUnit >= 0 ? (cols[iUnit] || null) : (cat ? cat.unit : null);
       if (ref_min === null && ref_max === null) { errors.push(`Ligne ${i + 1} (${marker}) : aucune valeur min/max`); continue; }
-      upsert.run(marker, cat ? cat.theme : null, unit, ref_min, ref_max);
+      upsert.run(req.profileId, marker, cat ? cat.theme : null, unit, ref_min, ref_max);
       count++;
     }
   });

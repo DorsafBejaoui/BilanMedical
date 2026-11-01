@@ -8,6 +8,7 @@ import { existsSync } from 'fs';
 import db from './db.js';
 import { crudRouter } from './crud.js';
 import bloodRouter, { outOfRangeMarkers } from './blood.js';
+import profilesRouter from './profiles.js';
 import { buildSynthesis } from './synthesis.js';
 import { buildContext } from './context.js';
 import { annotateReport, annotateReports } from './reportSummary.js';
@@ -26,6 +27,25 @@ if (!isProd) app.use(cors());   // CORS inutile en prod (même origine localhost
 // la limite par défaut d'Express (100 Ko), ce qui ferait échouer silencieusement
 // l'enregistrement d'un rapport un peu long.
 app.use(express.json({ limit: '15mb' }));
+
+// Gestion des profils (liste, création, suppression) — pas de profil requis,
+// c'est elle qui permet justement d'en choisir un.
+app.use('/api/profiles', profilesRouter);
+
+app.get('/api/health', (req, res) => res.json({ ok: true }));
+
+// Pour le reste des routes /api, un profil actif est requis (en-tête
+// X-Profile-Id), afin que chaque membre du foyer ait son propre suivi.
+// Limité à /api pour ne jamais intercepter le service des fichiers statiques
+// du client (production) ni le fallback SPA.
+app.use('/api', (req, res, next) => {
+  const id = parseInt(req.header('X-Profile-Id'), 10);
+  if (!id) return res.status(400).json({ error: 'Aucun profil sélectionné' });
+  const exists = db.prepare('SELECT id FROM profiles WHERE id = ?').get(id);
+  if (!exists) return res.status(404).json({ error: 'Profil introuvable' });
+  req.profileId = id;
+  next();
+});
 
 // Modules CRUD
 app.use(
@@ -46,15 +66,15 @@ app.use(
 );
 app.use('/api/blood', bloodRouter);
 
-// Statistiques pour le tableau de bord
+// Statistiques pour le tableau de bord (du profil courant)
 app.get('/api/stats', (req, res) => {
-  const count = (t) => db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n;
+  const count = (t) => db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE profile_id = ?`).get(req.profileId).n;
   const nextAppointment = db
-    .prepare(`SELECT * FROM appointments WHERE starts_at >= datetime('now') AND status = 'a_venir' ORDER BY starts_at ASC LIMIT 1`)
-    .get();
+    .prepare(`SELECT * FROM appointments WHERE profile_id = ? AND starts_at >= datetime('now') AND status = 'a_venir' ORDER BY starts_at ASC LIMIT 1`)
+    .get(req.profileId);
   const lastRadiology = db
-    .prepare(`SELECT * FROM radiology_reports ORDER BY date DESC LIMIT 1`)
-    .get();
+    .prepare(`SELECT * FROM radiology_reports WHERE profile_id = ? ORDER BY date DESC LIMIT 1`)
+    .get(req.profileId);
   res.json({
     counts: {
       blood_tests: count('blood_tests'),
@@ -64,27 +84,26 @@ app.get('/api/stats', (req, res) => {
     },
     nextAppointment: nextAppointment || null,
     lastRadiology: lastRadiology || null,
-    outOfRange: outOfRangeMarkers(),
+    outOfRange: outOfRangeMarkers(req.profileId),
   });
 });
 
 // Série temporelle d'un type de mesure (pour les graphiques)
 app.get('/api/measurements/series/:type', (req, res) => {
   const rows = db
-    .prepare(`SELECT id, value, value2, unit, measured_at FROM measurements WHERE type = ? ORDER BY measured_at ASC`)
-    .all(req.params.type);
+    .prepare(`SELECT id, value, value2, unit, measured_at FROM measurements WHERE profile_id = ? AND type = ? ORDER BY measured_at ASC`)
+    .all(req.profileId, req.params.type);
   res.json(rows);
 });
 
-// Profil de l'utilisateur (ligne unique)
+// Profil courant (info personnelles du profil actif)
 const PROFILE_FIELDS = [
-  'sex', 'birth_date', 'height_cm', 'weight_kg', 'smoker', 'family_history', 'notes',
-  'last_mammography', 'last_cervical', 'last_colorectal',
-  'activity_type', 'activity_frequency', 'activity_duration',
+  'name', 'avatar', 'color', 'sex', 'birth_date', 'height_cm', 'weight_kg', 'smoker',
+  'family_history', 'notes', 'last_mammography', 'last_cervical', 'last_colorectal',
 ];
 
 app.get('/api/profile', (req, res) => {
-  res.json(db.prepare('SELECT * FROM profile WHERE id = 1').get());
+  res.json(db.prepare('SELECT * FROM profiles WHERE id = ?').get(req.profileId));
 });
 
 app.put('/api/profile', (req, res) => {
@@ -95,41 +114,41 @@ app.put('/api/profile', (req, res) => {
   if (data.smoker !== undefined) data.smoker = data.smoker ? 1 : 0;
   const cols = Object.keys(data);
   if (cols.length) {
-    db.prepare(`UPDATE profile SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = 1`)
-      .run(...cols.map((c) => data[c]));
+    db.prepare(`UPDATE profiles SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
+      .run(...cols.map((c) => data[c]), req.profileId);
   }
-  res.json(db.prepare('SELECT * FROM profile WHERE id = 1').get());
+  res.json(db.prepare('SELECT * FROM profiles WHERE id = ?').get(req.profileId));
 });
 
 // Synthèse santé : profil + dépistages + marqueurs hors plage
 app.get('/api/synthesis', (req, res) => {
-  const profile = db.prepare('SELECT * FROM profile WHERE id = 1').get();
+  const profile = db.prepare('SELECT * FROM profiles WHERE id = ?').get(req.profileId);
   if (!profile.weight_kg) {
-    const w = db.prepare(`SELECT value FROM measurements WHERE type = 'poids' ORDER BY measured_at DESC LIMIT 1`).get();
+    const w = db.prepare(`SELECT value FROM measurements WHERE profile_id = ? AND type = 'poids' ORDER BY measured_at DESC LIMIT 1`).get(req.profileId);
     if (w) profile.weight_kg = w.value;
   }
-  profile.activities = db.prepare('SELECT * FROM profile_activities ORDER BY created_at ASC').all();
-  const summaries = db.prepare('SELECT title, content, tags, date FROM summaries').all();
+  profile.activities = db.prepare('SELECT * FROM profile_activities WHERE profile_id = ? ORDER BY created_at ASC').all(req.profileId);
+  const summaries = db.prepare('SELECT title, content, tags, date FROM summaries WHERE profile_id = ?').all(req.profileId);
   const context = buildContext(summaries);
-  res.json(buildSynthesis(profile, outOfRangeMarkers(), context));
+  res.json(buildSynthesis(profile, outOfRangeMarkers(req.profileId), context));
 });
 
 // Activités physiques (liste, ajout, suppression)
 app.get('/api/profile/activities', (req, res) => {
-  res.json(db.prepare('SELECT * FROM profile_activities ORDER BY created_at ASC').all());
+  res.json(db.prepare('SELECT * FROM profile_activities WHERE profile_id = ? ORDER BY created_at ASC').all(req.profileId));
 });
 
 app.post('/api/profile/activities', (req, res) => {
   const { activity_type, frequency, duration } = req.body;
   if (!activity_type) return res.status(400).json({ error: 'Type requis' });
   const r = db.prepare(
-    'INSERT INTO profile_activities (activity_type, frequency, duration) VALUES (?, ?, ?)'
-  ).run(activity_type, frequency || null, duration || null);
+    'INSERT INTO profile_activities (activity_type, frequency, duration, profile_id) VALUES (?, ?, ?, ?)'
+  ).run(activity_type, frequency || null, duration || null, req.profileId);
   res.status(201).json(db.prepare('SELECT * FROM profile_activities WHERE id = ?').get(r.lastInsertRowid));
 });
 
 app.delete('/api/profile/activities/:id', (req, res) => {
-  db.prepare('DELETE FROM profile_activities WHERE id = ?').run(req.params.id);
+  db.prepare('DELETE FROM profile_activities WHERE id = ? AND profile_id = ?').run(req.params.id, req.profileId);
   res.status(204).end();
 });
 
@@ -138,12 +157,12 @@ const radioUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize
 const RADIO_FIELDS = ['date', 'exam_type', 'body_part', 'doctor', 'facility', 'conclusion', 'notes', 'pdf_text', 'filename'];
 
 app.get('/api/radiology', (req, res) => {
-  const rows = db.prepare('SELECT * FROM radiology_reports ORDER BY date DESC').all();
+  const rows = db.prepare('SELECT * FROM radiology_reports WHERE profile_id = ? ORDER BY date DESC').all(req.profileId);
   res.json(annotateReports(rows));
 });
 
 app.get('/api/radiology/:id', (req, res) => {
-  const row = db.prepare('SELECT * FROM radiology_reports WHERE id = ?').get(req.params.id);
+  const row = db.prepare('SELECT * FROM radiology_reports WHERE id = ? AND profile_id = ?').get(req.params.id, req.profileId);
   if (!row) return res.status(404).json({ error: 'Rapport introuvable' });
   res.json(annotateReport(row));
 });
@@ -152,6 +171,7 @@ app.post('/api/radiology', (req, res) => {
   const data = {};
   for (const f of RADIO_FIELDS) if (req.body[f] !== undefined) data[f] = req.body[f] || null;
   if (!data.date) return res.status(400).json({ error: 'La date est requise' });
+  data.profile_id = req.profileId;
   const cols = Object.keys(data);
   const row = db.prepare(
     `INSERT INTO radiology_reports (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`
@@ -164,15 +184,15 @@ app.put('/api/radiology/:id', (req, res) => {
   for (const f of RADIO_FIELDS) if (req.body[f] !== undefined) data[f] = req.body[f] || null;
   const cols = Object.keys(data);
   if (!cols.length) return res.status(400).json({ error: 'Rien à mettre à jour' });
-  db.prepare(`UPDATE radiology_reports SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
-    .run(...cols.map((c) => data[c]), req.params.id);
-  const row = db.prepare('SELECT * FROM radiology_reports WHERE id = ?').get(req.params.id);
+  db.prepare(`UPDATE radiology_reports SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ? AND profile_id = ?`)
+    .run(...cols.map((c) => data[c]), req.params.id, req.profileId);
+  const row = db.prepare('SELECT * FROM radiology_reports WHERE id = ? AND profile_id = ?').get(req.params.id, req.profileId);
   if (!row) return res.status(404).json({ error: 'Rapport introuvable' });
   res.json(annotateReport(row));
 });
 
 app.delete('/api/radiology/:id', (req, res) => {
-  db.prepare('DELETE FROM radiology_reports WHERE id = ?').run(req.params.id);
+  db.prepare('DELETE FROM radiology_reports WHERE id = ? AND profile_id = ?').run(req.params.id, req.profileId);
   res.status(204).end();
 });
 
@@ -211,8 +231,6 @@ app.post('/api/radiology/import', radioUpload.single('file'), async (req, res) =
 
   res.json({ pdf_text: text, filename: req.file.originalname, ocr, ocrInfo });
 });
-
-app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 // En production (Electron), servir les fichiers statiques du client React.
 // client/dist/ se trouve deux niveaux au-dessus de server/src/

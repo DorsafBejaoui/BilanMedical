@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Routes, Route, NavLink } from 'react-router-dom';
+import { api, getCurrentProfileId, setCurrentProfileId } from './api.js';
+import ProfileSelect from './pages/ProfileSelect.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import BilansSanguins from './pages/BilansSanguins.jsx';
 import Radiologie from './pages/Radiologie.jsx';
@@ -18,6 +21,38 @@ const nav = [
 ];
 
 export default function App() {
+  const [profiles, setProfiles] = useState(null); // null = chargement
+  const [currentId, setCurrentId] = useState(getCurrentProfileId());
+  const [error, setError] = useState(null);
+
+  const loadProfiles = () => api.profiles.list().then(setProfiles).catch((e) => setError(e.message));
+  useEffect(() => { loadProfiles(); }, []);
+
+  const selectProfile = (id) => {
+    setCurrentProfileId(id);
+    setCurrentId(id);
+  };
+
+  const switchProfile = () => {
+    setCurrentProfileId(null);
+    setCurrentId(null);
+  };
+
+  if (error) return <div className="page"><p className="error">{error}</p></div>;
+  if (!profiles) return <div className="page"><p className="muted">Chargement…</p></div>;
+
+  const current = profiles.find((p) => p.id === currentId);
+
+  if (!current) {
+    return (
+      <ProfileSelect
+        profiles={profiles}
+        onSelect={selectProfile}
+        onProfilesChange={loadProfiles}
+      />
+    );
+  }
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -28,6 +63,13 @@ export default function App() {
             <p>Mon carnet de santé</p>
           </div>
         </div>
+
+        <button type="button" className="profile-switcher" onClick={switchProfile}>
+          <span className="profile-switcher-avatar">{current.avatar || '👤'}</span>
+          <span className="profile-switcher-name">{current.name}</span>
+          <span className="profile-switcher-change">Changer</span>
+        </button>
+
         <nav>
           {nav.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className="nav-link">
@@ -42,7 +84,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/synthese" element={<Synthese />} />
-          <Route path="/profil" element={<Profil />} />
+          <Route path="/profil" element={<Profil onProfileUpdated={loadProfiles} />} />
           <Route path="/bilans-sanguins" element={<BilansSanguins />} />
           <Route path="/radiologie" element={<Radiologie />} />
           <Route path="/rendez-vous" element={<RendezVous />} />
