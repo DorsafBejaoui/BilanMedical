@@ -74,50 +74,49 @@ export default function Medicaments() {
       {filtered.length === 0 ? (
         <p className="muted">Aucun médicament enregistré.</p>
       ) : (
-        <div className="card-list">
+        <div className="med-grid">
           {filtered.map((m) => (
-            <article key={m.id} className="record-card">
-              <div className="record-head">
-                <div>
-                  {m.theme && <span className="tag">{m.theme}</span>}
-                  <h3>{m.name}</h3>
-                  <p className="muted">
-                    Depuis le {formatDate(m.start_date)}
-                    {m.duration && ` · ${m.duration}`}
-                  </p>
-                  {m.dosage && <p>💉 {m.dosage}</p>}
-                </div>
+            <article key={m.id} className="med-card">
+              <div className="med-card-head">
+                {m.theme && <span className="tag">{m.theme}</span>}
                 <div className="record-actions">
                   <button className="icon-btn" onClick={() => openEdit(m)}>✏️</button>
                   <button className="icon-btn danger" onClick={() => remove(m.id)}>🗑</button>
                 </div>
               </div>
-              {m.notes && <p className="muted">{m.notes}</p>}
+              <h3 className="med-card-name">{m.name}</h3>
+              <p className="muted med-card-meta">
+                Depuis le {formatDate(m.start_date)}
+                {m.duration && ` · ${m.duration}`}
+              </p>
+              {m.dosage && <p className="med-card-dosage">💉 {m.dosage}</p>}
+              {m.notes && <p className="muted med-card-notes">{m.notes}</p>}
             </article>
           ))}
         </div>
       )}
 
       {open && (
-        <Modal title={editId ? 'Modifier le médicament' : 'Nouveau médicament'} onClose={() => setOpen(false)}>
+        <Modal title={editId ? 'Modifier le médicament' : 'Nouveau médicament'} onClose={() => setOpen(false)} maxWidth={680}>
           <form onSubmit={submit} className="form">
-            <label>
-              Thème médical
-              <input
-                list="theme-suggestions"
-                placeholder="ex : Cholestérol / Lipides, Diabète…"
-                value={form.theme}
-                onChange={(e) => setForm({ ...form, theme: e.target.value })}
-              />
-              <datalist id="theme-suggestions">
-                {THEME_SUGGESTIONS.map((t) => <option key={t} value={t} />)}
-              </datalist>
-            </label>
-
-            <label>
-              Nom du médicament
-              <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </label>
+            <div className="form-row">
+              <label>
+                Thème médical
+                <input
+                  list="theme-suggestions"
+                  placeholder="ex : Cholestérol / Lipides, Diabète…"
+                  value={form.theme}
+                  onChange={(e) => setForm({ ...form, theme: e.target.value })}
+                />
+                <datalist id="theme-suggestions">
+                  {THEME_SUGGESTIONS.map((t) => <option key={t} value={t} />)}
+                </datalist>
+              </label>
+              <label>
+                Nom du médicament
+                <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </label>
+            </div>
 
             <div className="form-row">
               <label>
@@ -130,13 +129,12 @@ export default function Medicaments() {
                 <input placeholder="ex : 10 jours, Traitement continu…" value={form.duration || ''}
                   onChange={(e) => setForm({ ...form, duration: e.target.value })} />
               </label>
+              <label>
+                Dosage
+                <input placeholder="ex : 500 mg, 2x/jour" value={form.dosage || ''}
+                  onChange={(e) => setForm({ ...form, dosage: e.target.value })} />
+              </label>
             </div>
-
-            <label>
-              Dosage
-              <input placeholder="ex : 500 mg, 2x/jour" value={form.dosage || ''}
-                onChange={(e) => setForm({ ...form, dosage: e.target.value })} />
-            </label>
 
             <label>
               Notes
