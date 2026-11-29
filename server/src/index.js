@@ -66,7 +66,7 @@ app.use(
 );
 app.use(
   '/api/medications',
-  crudRouter('medications', ['theme', 'name', 'start_date', 'end_date', 'duration', 'dosage', 'notes'], 'start_date DESC')
+  crudRouter('medications', ['theme', 'name', 'start_date', 'end_date', 'duration', 'duration_value', 'duration_unit', 'periodicity', 'dosage', 'notes'], 'start_date DESC')
 );
 app.use('/api/blood', bloodRouter);
 

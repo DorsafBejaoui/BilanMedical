@@ -140,10 +140,13 @@ db.exec(`
     profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     theme      TEXT,                   -- thème médical (ex : Cardiovasculaire, Diabète…)
     name       TEXT NOT NULL,          -- nom du médicament
-    start_date TEXT NOT NULL,          -- date de prise (début du traitement)
-    end_date   TEXT,                   -- date de fin du traitement (optionnelle)
-    duration   TEXT,                   -- durée (ex : « 10 jours », « Traitement continu »)
-    dosage     TEXT,                   -- dosage (ex : « 500 mg, 2x/jour »)
+    start_date     TEXT NOT NULL,      -- date de prise (début du traitement)
+    end_date       TEXT,               -- date de fin (calculée ou saisie manuellement)
+    duration       TEXT,               -- durée affichée (ex : « 10 jours », « Traitement continu »)
+    duration_value REAL,               -- quantité de la durée (ex : 10)
+    duration_unit  TEXT,               -- unité : jours | semaines | mois | continu
+    periodicity    TEXT,               -- périodicité de prise (ex : « 2 fois/jour »)
+    dosage         TEXT,               -- dosage (ex : « 500 mg »)
     notes      TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
@@ -151,8 +154,10 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_medications_profile ON medications(profile_id);
 `);
 
-// Migration : ajoute la date de fin aux installations existantes de medications
-try { db.exec('ALTER TABLE medications ADD COLUMN end_date TEXT'); } catch { /* déjà existante */ }
+// Migration : ajoute les colonnes manquantes aux installations existantes de medications
+for (const col of ['end_date TEXT', 'duration_value REAL', 'duration_unit TEXT', 'periodicity TEXT']) {
+  try { db.exec(`ALTER TABLE medications ADD COLUMN ${col}`); } catch { /* déjà existante */ }
+}
 
 // --- Migration multi-profils -----------------------------------------------
 // Ajoute profile_id à toutes les tables de données personnelles, migre
