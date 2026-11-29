@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { formatDate, nowLocal } from '../helpers.js';
-import Modal from '../components/Modal.jsx';
+import { nowLocal } from '../helpers.js';
 
 const THEME_SUGGESTIONS = [
   'Cardiovasculaire', 'Cholestérol / Lipides', 'Diabète', 'Thyroïde',
@@ -11,29 +10,30 @@ const THEME_SUGGESTIONS = [
 ];
 
 const emptyForm = () => ({
-  theme: '', name: '', start_date: nowLocal(), duration: '', dosage: '', notes: '',
+  theme: '', name: '', start_date: nowLocal(), end_date: '', duration: '', dosage: '', notes: '',
 });
 
 export default function Medicaments() {
   const [items, setItems] = useState([]);
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(emptyForm());
-  const [editId, setEditId] = useState(null);
+  const [editId, setEditId] = useState(null); // null | 'new' | id
+  const [row, setRow] = useState(emptyForm());
   const [query, setQuery] = useState('');
   const [error, setError] = useState(null);
 
   const load = () => api.list('medications').then(setItems).catch((e) => setError(e.message));
   useEffect(() => { load(); }, []);
 
-  const openNew = () => { setForm(emptyForm()); setEditId(null); setOpen(true); };
-  const openEdit = (m) => { setForm({ ...emptyForm(), ...m }); setEditId(m.id); setOpen(true); };
+  const startNew = () => { setRow(emptyForm()); setEditId('new'); };
+  const startEdit = (m) => { setRow({ ...emptyForm(), ...m }); setEditId(m.id); };
+  const cancel = () => { setEditId(null); setRow(emptyForm()); };
+  const set = (k, v) => setRow((r) => ({ ...r, [k]: v }));
 
-  const submit = async (e) => {
-    e.preventDefault();
+  const save = async () => {
+    if (!row.name.trim() || !row.start_date) return;
     try {
-      if (editId) await api.update('medications', editId, form);
-      else await api.create('medications', form);
-      setOpen(false);
+      if (editId === 'new') await api.create('medications', row);
+      else await api.update('medications', editId, row);
+      cancel();
       load();
     } catch (err) { setError(err.message); }
   };
@@ -56,7 +56,7 @@ export default function Medicaments() {
           <h2>💊 Médicaments</h2>
           <p className="muted">Traitements en cours et historique de prise</p>
         </div>
-        <button className="btn" onClick={openNew}>+ Nouveau médicament</button>
+        <button className="btn" onClick={startNew} disabled={editId !== null}>+ Nouveau médicament</button>
       </header>
 
       {error && <p className="error">{error}</p>}
@@ -71,83 +71,97 @@ export default function Medicaments() {
         />
       </div>
 
-      {filtered.length === 0 ? (
-        <p className="muted">Aucun médicament enregistré.</p>
-      ) : (
-        <div className="med-grid">
-          {filtered.map((m) => (
-            <article key={m.id} className="med-card">
-              <div className="med-card-head">
-                {m.theme && <span className="tag">{m.theme}</span>}
-                <div className="record-actions">
-                  <button className="icon-btn" onClick={() => openEdit(m)}>✏️</button>
-                  <button className="icon-btn danger" onClick={() => remove(m.id)}>🗑</button>
-                </div>
-              </div>
-              <h3 className="med-card-name">{m.name}</h3>
-              <p className="muted med-card-meta">
-                Depuis le {formatDate(m.start_date)}
-                {m.duration && ` · ${m.duration}`}
-              </p>
-              {m.dosage && <p className="med-card-dosage">💉 {m.dosage}</p>}
-              {m.notes && <p className="muted med-card-notes">{m.notes}</p>}
-            </article>
-          ))}
-        </div>
-      )}
+      <datalist id="theme-suggestions">
+        {THEME_SUGGESTIONS.map((t) => <option key={t} value={t} />)}
+      </datalist>
 
-      {open && (
-        <Modal title={editId ? 'Modifier le médicament' : 'Nouveau médicament'} onClose={() => setOpen(false)} maxWidth={680}>
-          <form onSubmit={submit} className="form">
-            <div className="form-row">
-              <label>
-                Thème médical
-                <input
-                  list="theme-suggestions"
-                  placeholder="ex : Cholestérol / Lipides, Diabète…"
-                  value={form.theme}
-                  onChange={(e) => setForm({ ...form, theme: e.target.value })}
-                />
-                <datalist id="theme-suggestions">
-                  {THEME_SUGGESTIONS.map((t) => <option key={t} value={t} />)}
-                </datalist>
-              </label>
-              <label>
-                Nom du médicament
-                <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              </label>
-            </div>
+      <div className="panel" style={{ padding: 0, overflowX: 'auto' }}>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Thème</th>
+              <th>Médicament</th>
+              <th>Date de prise</th>
+              <th>Date de fin</th>
+              <th>Durée</th>
+              <th>Dosage</th>
+              <th>Notes</th>
+              <th className="no-print">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {editId === 'new' && (
+              <tr>
+                <td>
+                  <input list="theme-suggestions" style={{ width: 140 }} placeholder="Thème…"
+                    value={row.theme} onChange={(e) => set('theme', e.target.value)} />
+                </td>
+                <td>
+                  <input style={{ width: 150 }} placeholder="Nom du médicament" autoFocus
+                    value={row.name} onChange={(e) => set('name', e.target.value)} />
+                </td>
+                <td><input type="date" style={{ width: 140 }} value={row.start_date} onChange={(e) => set('start_date', e.target.value)} /></td>
+                <td><input type="date" style={{ width: 140 }} value={row.end_date || ''} onChange={(e) => set('end_date', e.target.value)} /></td>
+                <td><input style={{ width: 120 }} placeholder="ex : 10 jours" value={row.duration || ''} onChange={(e) => set('duration', e.target.value)} /></td>
+                <td><input style={{ width: 130 }} placeholder="ex : 500 mg, 2x/j" value={row.dosage || ''} onChange={(e) => set('dosage', e.target.value)} /></td>
+                <td><input style={{ width: 140 }} value={row.notes || ''} onChange={(e) => set('notes', e.target.value)} /></td>
+                <td className="no-print" style={{ display: 'flex', gap: 6 }}>
+                  <button className="btn small" onClick={save} disabled={!row.name.trim()}>✓</button>
+                  <button className="btn small ghost" onClick={cancel}>✕</button>
+                </td>
+              </tr>
+            )}
 
-            <div className="form-row">
-              <label>
-                Date de prise (début)
-                <input type="date" required value={form.start_date}
-                  onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
-              </label>
-              <label>
-                Durée
-                <input placeholder="ex : 10 jours, Traitement continu…" value={form.duration || ''}
-                  onChange={(e) => setForm({ ...form, duration: e.target.value })} />
-              </label>
-              <label>
-                Dosage
-                <input placeholder="ex : 500 mg, 2x/jour" value={form.dosage || ''}
-                  onChange={(e) => setForm({ ...form, dosage: e.target.value })} />
-              </label>
-            </div>
+            {filtered.length === 0 && editId !== 'new' && (
+              <tr><td colSpan={8} className="muted">Aucun médicament enregistré.</td></tr>
+            )}
 
-            <label>
-              Notes
-              <textarea rows="2" value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-            </label>
-
-            <div className="form-actions">
-              <button type="button" className="btn ghost" onClick={() => setOpen(false)}>Annuler</button>
-              <button type="submit" className="btn">Enregistrer</button>
-            </div>
-          </form>
-        </Modal>
-      )}
+            {filtered.map((m) => (
+              <tr key={m.id}>
+                {editId === m.id ? (
+                  <>
+                    <td>
+                      <input list="theme-suggestions" style={{ width: 140 }}
+                        value={row.theme || ''} onChange={(e) => set('theme', e.target.value)} />
+                    </td>
+                    <td><input style={{ width: 150 }} value={row.name} onChange={(e) => set('name', e.target.value)} /></td>
+                    <td><input type="date" style={{ width: 140 }} value={row.start_date} onChange={(e) => set('start_date', e.target.value)} /></td>
+                    <td><input type="date" style={{ width: 140 }} value={row.end_date || ''} onChange={(e) => set('end_date', e.target.value)} /></td>
+                    <td><input style={{ width: 120 }} value={row.duration || ''} onChange={(e) => set('duration', e.target.value)} /></td>
+                    <td><input style={{ width: 130 }} value={row.dosage || ''} onChange={(e) => set('dosage', e.target.value)} /></td>
+                    <td><input style={{ width: 140 }} value={row.notes || ''} onChange={(e) => set('notes', e.target.value)} /></td>
+                    <td className="no-print" style={{ display: 'flex', gap: 6 }}>
+                      <button className="btn small" onClick={save} disabled={!row.name.trim()}>✓</button>
+                      <button className="btn small ghost" onClick={cancel}>✕</button>
+                    </td>
+                  </>
+                ) : (
+                  <>
+                    <td>{m.theme ? <span className="tag">{m.theme}</span> : <span className="muted">—</span>}</td>
+                    <td><strong>{m.name}</strong></td>
+                    <td>{formatCell(m.start_date)}</td>
+                    <td>{formatCell(m.end_date)}</td>
+                    <td className="muted">{m.duration || '—'}</td>
+                    <td className="muted">{m.dosage || '—'}</td>
+                    <td className="muted">{m.notes || '—'}</td>
+                    <td className="no-print" style={{ display: 'flex', gap: 6 }}>
+                      <button className="icon-btn" title="Modifier" onClick={() => startEdit(m)} disabled={editId !== null}>✏️</button>
+                      <button className="icon-btn danger" title="Supprimer" onClick={() => remove(m.id)} disabled={editId !== null}>🗑</button>
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
+}
+
+function formatCell(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 }

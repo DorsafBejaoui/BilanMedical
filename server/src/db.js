@@ -141,6 +141,7 @@ db.exec(`
     theme      TEXT,                   -- thème médical (ex : Cardiovasculaire, Diabète…)
     name       TEXT NOT NULL,          -- nom du médicament
     start_date TEXT NOT NULL,          -- date de prise (début du traitement)
+    end_date   TEXT,                   -- date de fin du traitement (optionnelle)
     duration   TEXT,                   -- durée (ex : « 10 jours », « Traitement continu »)
     dosage     TEXT,                   -- dosage (ex : « 500 mg, 2x/jour »)
     notes      TEXT,
@@ -149,6 +150,9 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_medications_profile ON medications(profile_id);
 `);
+
+// Migration : ajoute la date de fin aux installations existantes de medications
+try { db.exec('ALTER TABLE medications ADD COLUMN end_date TEXT'); } catch { /* déjà existante */ }
 
 // --- Migration multi-profils -----------------------------------------------
 // Ajoute profile_id à toutes les tables de données personnelles, migre

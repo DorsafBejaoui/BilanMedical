@@ -182,23 +182,6 @@ body {
 .content-text { margin-top: 8px; }
 .status-annule { opacity: 0.65; }
 
-/* Médicaments : grille compacte de cartes (plusieurs par ligne) */
-.med-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 12px;
-}
-.med-card {
-  background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow);
-  padding: 12px 14px;
-}
-.med-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.med-card-name { margin: 6px 0 2px; font-size: 15px; }
-.med-card-meta { font-size: 12px; margin: 0 0 4px; }
-.med-card-dosage { font-size: 13px; margin: 0 0 4px; }
-.med-card-notes { font-size: 12px; margin: 4px 0 0; }
-.med-card .record-actions { margin-top: 0; }
-
 .tag { display: inline-block; background: #f3f4f6; color: var(--muted); font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
 .tag-a_venir { background: #fef3c7; color: #92400e; }
 .tag-termine { background: #d1fae5; color: #065f46; }
