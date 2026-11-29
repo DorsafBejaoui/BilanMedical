@@ -6,7 +6,8 @@ import Modal from '../components/Modal.jsx';
 const THEME_SUGGESTIONS = [
   'Cardiovasculaire', 'Cholestérol / Lipides', 'Diabète', 'Thyroïde',
   'Douleur / Anti-inflammatoire', 'Infection / Antibiotique', 'Anxiété / Sommeil',
-  'Allergie', 'Digestif', 'Dermatologie', 'Vitamines / Compléments', 'Autre',
+  'Allergie', 'Digestif', 'Dermatologie', 'Rhumatologie', 'Nutrition',
+  'Vitamines / Compléments', 'Autre',
 ];
 
 const emptyForm = () => ({
