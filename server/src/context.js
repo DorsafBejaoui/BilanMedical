@@ -87,12 +87,17 @@ function normalize(s) {
   return (s || '').toLowerCase();
 }
 
-// Analyse les résumés et renvoie traitements + examens détectés.
-export function buildContext(summaries = []) {
-  const blob = summaries
+// Analyse les résumés et les médicaments déclarés, et renvoie traitements +
+// examens détectés. `medications` = entrées du module Médicaments (nom,
+// thème, notes) : un signal plus fiable qu'un simple mot-clé dans du texte libre.
+export function buildContext(summaries = [], medicationEntries = []) {
+  const summaryBlob = summaries
     .map((s) => `${s.title || ''}\n${s.content || ''}\n${s.tags || ''}`)
     .join('\n');
-  const text = normalize(blob);
+  const medsBlob = medicationEntries
+    .map((m) => `${m.name || ''}\n${m.theme || ''}\n${m.notes || ''}`)
+    .join('\n');
+  const text = normalize(`${summaryBlob}\n${medsBlob}`);
 
   const medications = [];
   for (const med of MEDICATIONS) {
@@ -113,7 +118,7 @@ export function buildContext(summaries = []) {
     if (best) examMentions[exam.key] = { label: exam.label, date: best.date, title: best.title };
   }
 
-  return { medications, examMentions, hasSummaries: summaries.length > 0 };
+  return { medications, examMentions, hasSummaries: summaries.length > 0 || medicationEntries.length > 0 };
 }
 
 // Note contextuelle pour un marqueur biologique donné, selon les traitements détectés.
@@ -122,5 +127,5 @@ export function medContextForMarker(context, marker) {
   const meds = context.medications.filter((m) => m.markers.includes(marker));
   if (!meds.length) return null;
   const labels = [...new Set(meds.map((m) => m.label))].join(', ');
-  return `Vos résumés médicaux mentionnent un ${labels}. Cette valeur reflète peut-être le suivi de ce traitement : interprétez-la avec votre médecin (efficacité, dosage), plutôt que comme une anomalie isolée.`;
+  return `Vos médicaments / résumés médicaux mentionnent un ${labels}. Cette valeur reflète peut-être le suivi de ce traitement : interprétez-la avec votre médecin (efficacité, dosage), plutôt que comme une anomalie isolée.`;
 }

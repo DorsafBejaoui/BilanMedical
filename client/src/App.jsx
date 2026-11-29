@@ -7,6 +7,7 @@ import BilansSanguins from './pages/BilansSanguins.jsx';
 import Radiologie from './pages/Radiologie.jsx';
 import RendezVous from './pages/RendezVous.jsx';
 import Resumes from './pages/Resumes.jsx';
+import Medicaments from './pages/Medicaments.jsx';
 import Synthese from './pages/Synthese.jsx';
 import Profil from './pages/Profil.jsx';
 
@@ -15,6 +16,7 @@ const nav = [
   { to: '/synthese', label: 'Synthèse santé', icon: '🧠' },
   { to: '/bilans-sanguins', label: 'Bilans sanguins', icon: '📊' },
   { to: '/radiologie', label: 'Rapports Médicaux', icon: '🩻' },
+  { to: '/medicaments', label: 'Médicaments', icon: '💊' },
   { to: '/rendez-vous', label: 'Rendez-vous', icon: '📅' },
   { to: '/resumes', label: 'Résumés médicaux', icon: '📋' },
   { to: '/profil', label: 'Mon profil', icon: '👤' },
@@ -87,6 +89,7 @@ export default function App() {
           <Route path="/profil" element={<Profil onProfileUpdated={loadProfiles} />} />
           <Route path="/bilans-sanguins" element={<BilansSanguins />} />
           <Route path="/radiologie" element={<Radiologie />} />
+          <Route path="/medicaments" element={<Medicaments />} />
           <Route path="/rendez-vous" element={<RendezVous />} />
           <Route path="/resumes" element={<Resumes />} />
         </Routes>

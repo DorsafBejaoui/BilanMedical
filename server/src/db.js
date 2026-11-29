@@ -133,6 +133,21 @@ db.exec(`
     duration   TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+
+  -- Médicaments / traitements
+  CREATE TABLE IF NOT EXISTS medications (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    theme      TEXT,                   -- thème médical (ex : Cardiovasculaire, Diabète…)
+    name       TEXT NOT NULL,          -- nom du médicament
+    start_date TEXT NOT NULL,          -- date de prise (début du traitement)
+    duration   TEXT,                   -- durée (ex : « 10 jours », « Traitement continu »)
+    dosage     TEXT,                   -- dosage (ex : « 500 mg, 2x/jour »)
+    notes      TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_medications_profile ON medications(profile_id);
 `);
 
 // --- Migration multi-profils -----------------------------------------------

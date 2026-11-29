@@ -6,6 +6,7 @@ import { formatDate, formatDateTime } from '../helpers.js';
 const cards = [
   { key: 'blood_tests', label: 'Bilans sanguins', icon: '📊', to: '/bilans-sanguins', color: '#ec4899' },
   { key: 'radiology', label: 'Rapports Médicaux', icon: '🩻', to: '/radiologie', color: '#10b981' },
+  { key: 'medications', label: 'Médicaments', icon: '💊', to: '/medicaments', color: '#06b6d4' },
   { key: 'appointments', label: 'Rendez-vous', icon: '📅', to: '/rendez-vous', color: '#f59e0b' },
   { key: 'summaries', label: 'Résumés', icon: '📋', to: '/resumes', color: '#8b5cf6' },
 ];

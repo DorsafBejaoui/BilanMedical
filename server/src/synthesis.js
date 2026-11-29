@@ -134,7 +134,7 @@ function buildGeneralAdvice(profile, age, bmi, context, bloodFindings) {
   const meds = (context && context.medications) || [];
   if (meds.length > 0) {
     const labels = [...new Set(meds.map((m) => m.label))].join(', ');
-    advice.push({ level: 'info', icon: '💊', text: `Traitement(s) repéré(s) dans vos résumés médicaux : ${labels}. Les recommandations ci-dessous en tiennent compte. Ne modifiez jamais un traitement sans avis médical.` });
+    advice.push({ level: 'info', icon: '💊', text: `Traitement(s) repéré(s) (module Médicaments / résumés médicaux) : ${labels}. Les recommandations ci-dessous en tiennent compte. Ne modifiez jamais un traitement sans avis médical.` });
 
     // Croisement ciblé : marqueur encore anormal malgré un traitement dédié
     const findings = bloodFindings || [];

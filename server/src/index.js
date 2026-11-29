@@ -64,6 +64,10 @@ app.use(
   '/api/summaries',
   crudRouter('summaries', ['title', 'date', 'content', 'tags'], 'date DESC')
 );
+app.use(
+  '/api/medications',
+  crudRouter('medications', ['theme', 'name', 'start_date', 'duration', 'dosage', 'notes'], 'start_date DESC')
+);
 app.use('/api/blood', bloodRouter);
 
 // Statistiques pour le tableau de bord (du profil courant)
@@ -81,6 +85,7 @@ app.get('/api/stats', (req, res) => {
       radiology: count('radiology_reports'),
       appointments: count('appointments'),
       summaries: count('summaries'),
+      medications: count('medications'),
     },
     nextAppointment: nextAppointment || null,
     lastRadiology: lastRadiology || null,
@@ -129,7 +134,8 @@ app.get('/api/synthesis', (req, res) => {
   }
   profile.activities = db.prepare('SELECT * FROM profile_activities WHERE profile_id = ? ORDER BY created_at ASC').all(req.profileId);
   const summaries = db.prepare('SELECT title, content, tags, date FROM summaries WHERE profile_id = ?').all(req.profileId);
-  const context = buildContext(summaries);
+  const medications = db.prepare('SELECT name, theme, notes FROM medications WHERE profile_id = ?').all(req.profileId);
+  const context = buildContext(summaries, medications);
   res.json(buildSynthesis(profile, outOfRangeMarkers(req.profileId), context));
 });
 
