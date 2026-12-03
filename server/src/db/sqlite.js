@@ -1,3 +1,7 @@
+// Pilote SQLite (local / Electron). Même schéma et mêmes migrations qu'avant
+// l'introduction de la couche d'adaptateur — seul le point d'accès change :
+// les méthodes sont désormais async pour exposer la même interface que le
+// futur pilote Postgres (web/Vercel), sans changer le comportement local.
 import Database from 'better-sqlite3';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -9,16 +13,16 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // En mode développement, on utilise le dossier data/ local au projet.
 const dbPath = process.env.DB_PATH
   ? process.env.DB_PATH
-  : join(__dirname, '..', '..', 'data', 'bilanmedical.db');
+  : join(__dirname, '..', '..', '..', 'data', 'bilanmedical.db');
 
 mkdirSync(dirname(dbPath), { recursive: true });
 
-const db = new Database(dbPath);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+const raw = new Database(dbPath);
+raw.pragma('journal_mode = WAL');
+raw.pragma('foreign_keys = ON');
 
 // Schéma de la base de données
-db.exec(`
+raw.exec(`
   -- Profils (un par membre du foyer — chacun a son propre suivi)
   CREATE TABLE IF NOT EXISTS profiles (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -156,7 +160,7 @@ db.exec(`
 
 // Migration : ajoute les colonnes manquantes aux installations existantes de medications
 for (const col of ['end_date TEXT', 'duration_value REAL', 'duration_unit TEXT', 'periodicity TEXT']) {
-  try { db.exec(`ALTER TABLE medications ADD COLUMN ${col}`); } catch { /* déjà existante */ }
+  try { raw.exec(`ALTER TABLE medications ADD COLUMN ${col}`); } catch { /* déjà existante */ }
 }
 
 // --- Migration multi-profils -----------------------------------------------
@@ -168,20 +172,20 @@ const PROFILE_SCOPED_TABLES = [
   'blood_tests', 'radiology_reports', 'profile_activities',
 ];
 for (const table of PROFILE_SCOPED_TABLES) {
-  try { db.exec(`ALTER TABLE ${table} ADD COLUMN profile_id INTEGER REFERENCES profiles(id) ON DELETE CASCADE`); } catch { /* déjà existante */ }
+  try { raw.exec(`ALTER TABLE ${table} ADD COLUMN profile_id INTEGER REFERENCES profiles(id) ON DELETE CASCADE`); } catch { /* déjà existante */ }
 }
 
-const profilesCount = db.prepare('SELECT COUNT(*) AS n FROM profiles').get().n;
+const profilesCount = raw.prepare('SELECT COUNT(*) AS n FROM profiles').get().n;
 if (profilesCount === 0) {
-  const hasOldProfileTable = db
+  const hasOldProfileTable = raw
     .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'profile'`)
     .get();
   let defaultProfileId = null;
 
   if (hasOldProfileTable) {
-    const old = db.prepare('SELECT * FROM profile WHERE id = 1').get();
+    const old = raw.prepare('SELECT * FROM profile WHERE id = 1').get();
     if (old) {
-      const r = db
+      const r = raw
         .prepare(
           `INSERT INTO profiles
              (name, avatar, sex, birth_date, height_cm, weight_kg, smoker, family_history, notes,
@@ -198,38 +202,38 @@ if (profilesCount === 0) {
       // d'équivalent direct dans profile_activities : si la table est vide,
       // on les reporte sous forme d'une entrée.
       if (old.activity_type) {
-        const hasActivities = db.prepare('SELECT COUNT(*) AS n FROM profile_activities').get().n;
+        const hasActivities = raw.prepare('SELECT COUNT(*) AS n FROM profile_activities').get().n;
         if (hasActivities === 0) {
-          db.prepare(
+          raw.prepare(
             'INSERT INTO profile_activities (activity_type, frequency, duration, profile_id) VALUES (?, ?, ?, ?)'
           ).run(old.activity_type, old.activity_frequency, old.activity_duration, defaultProfileId);
         }
       }
     }
-    db.exec('DROP TABLE profile');
+    raw.exec('DROP TABLE profile');
   }
 
   if (!defaultProfileId) {
-    defaultProfileId = db
+    defaultProfileId = raw
       .prepare(`INSERT INTO profiles (name, avatar) VALUES ('Profil principal', '👤')`)
       .run().lastInsertRowid;
   }
 
   for (const table of PROFILE_SCOPED_TABLES) {
-    db.prepare(`UPDATE ${table} SET profile_id = ? WHERE profile_id IS NULL`).run(defaultProfileId);
+    raw.prepare(`UPDATE ${table} SET profile_id = ? WHERE profile_id IS NULL`).run(defaultProfileId);
   }
 }
 
 // --- Valeurs usuelles personnalisées (priorité maximale sur catalogue et PDF) ---
 // Clé composée (profile_id, marker) : chaque profil a ses propres valeurs usuelles.
-const mrInfo = db.prepare(`PRAGMA table_info(marker_references)`).all();
+const mrInfo = raw.prepare(`PRAGMA table_info(marker_references)`).all();
 const mrExists = mrInfo.length > 0;
 const mrHasProfileId = mrInfo.some((c) => c.name === 'profile_id');
 
 if (mrExists && !mrHasProfileId) {
-  db.exec('ALTER TABLE marker_references RENAME TO marker_references_old');
+  raw.exec('ALTER TABLE marker_references RENAME TO marker_references_old');
 }
-db.exec(`
+raw.exec(`
   CREATE TABLE IF NOT EXISTS marker_references (
     profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     marker     TEXT NOT NULL,
@@ -242,16 +246,48 @@ db.exec(`
   );
 `);
 if (mrExists && !mrHasProfileId) {
-  const firstProfileId = db.prepare('SELECT id FROM profiles ORDER BY id ASC LIMIT 1').get()?.id;
+  const firstProfileId = raw.prepare('SELECT id FROM profiles ORDER BY id ASC LIMIT 1').get()?.id;
   if (firstProfileId) {
-    const oldRows = db.prepare('SELECT * FROM marker_references_old').all();
-    const ins = db.prepare(
+    const oldRows = raw.prepare('SELECT * FROM marker_references_old').all();
+    const ins = raw.prepare(
       `INSERT OR IGNORE INTO marker_references (profile_id, marker, theme, unit, ref_min, ref_max, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`
     );
     for (const r of oldRows) ins.run(firstProfileId, r.marker, r.theme, r.unit, r.ref_min, r.ref_max, r.updated_at);
   }
-  db.exec('DROP TABLE marker_references_old');
+  raw.exec('DROP TABLE marker_references_old');
 }
 
-export default db;
+// --- Interface async commune (identique au pilote Postgres) ----------------
+// better-sqlite3 est synchrone ; on enveloppe simplement dans des Promises
+// pour exposer la même API que le pilote web, sans changer le comportement.
+function get(sql, params = []) {
+  return Promise.resolve(raw.prepare(sql).get(...params));
+}
+
+function all(sql, params = []) {
+  return Promise.resolve(raw.prepare(sql).all(...params));
+}
+
+function run(sql, params = []) {
+  const info = raw.prepare(sql).run(...params);
+  return Promise.resolve({ lastInsertRowid: info.lastInsertRowid, changes: info.changes });
+}
+
+// Transaction simple via BEGIN/COMMIT/ROLLBACK (connexion unique, pas de pool).
+// Note : en local, usage mono-utilisateur donc sans risque pratique ; deux
+// transactions strictement concurrentes échoueraient proprement (SQLite
+// refuse un BEGIN imbriqué) plutôt que de corrompre les données.
+async function transaction(fn) {
+  raw.exec('BEGIN');
+  try {
+    const result = await fn({ get, all, run });
+    raw.exec('COMMIT');
+    return result;
+  } catch (err) {
+    raw.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+export default { get, all, run, transaction };

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import db from './db.js';
+import db from './db/index.js';
 
 /**
  * Fabrique de routeur CRUD générique pour une table rattachée à un profil
@@ -20,51 +20,51 @@ export function crudRouter(table, fields, orderBy = 'id DESC') {
   };
 
   // Liste (du profil courant uniquement)
-  router.get('/', (req, res) => {
-    const rows = db.prepare(`SELECT * FROM ${table} WHERE profile_id = ? ORDER BY ${orderBy}`).all(req.profileId);
+  router.get('/', async (req, res) => {
+    const rows = await db.all(`SELECT * FROM ${table} WHERE profile_id = ? ORDER BY ${orderBy}`, [req.profileId]);
     res.json(rows);
   });
 
   // Détail
-  router.get('/:id', (req, res) => {
-    const row = db.prepare(`SELECT * FROM ${table} WHERE id = ? AND profile_id = ?`).get(req.params.id, req.profileId);
+  router.get('/:id', async (req, res) => {
+    const row = await db.get(`SELECT * FROM ${table} WHERE id = ? AND profile_id = ?`, [req.params.id, req.profileId]);
     if (!row) return res.status(404).json({ error: 'Introuvable' });
     res.json(row);
   });
 
   // Création (rattachée automatiquement au profil courant)
-  router.post('/', (req, res) => {
+  router.post('/', async (req, res) => {
     const data = pick(req.body);
     data.profile_id = req.profileId;
     const cols = Object.keys(data);
     const placeholders = cols.map(() => '?').join(', ');
-    const info = db
-      .prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`)
-      .run(...cols.map((c) => data[c]));
-    const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(info.lastInsertRowid);
+    const info = await db.run(
+      `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${placeholders})`,
+      cols.map((c) => data[c])
+    );
+    const row = await db.get(`SELECT * FROM ${table} WHERE id = ?`, [info.lastInsertRowid]);
     res.status(201).json(row);
   });
 
   // Mise à jour
-  router.put('/:id', (req, res) => {
-    const existing = db.prepare(`SELECT * FROM ${table} WHERE id = ? AND profile_id = ?`).get(req.params.id, req.profileId);
+  router.put('/:id', async (req, res) => {
+    const existing = await db.get(`SELECT * FROM ${table} WHERE id = ? AND profile_id = ?`, [req.params.id, req.profileId]);
     if (!existing) return res.status(404).json({ error: 'Introuvable' });
     const data = pick(req.body);
     const cols = Object.keys(data);
     if (cols.length === 0) return res.json(existing);
     const assignments = cols.map((c) => `${c} = ?`).join(', ');
-    db.prepare(`UPDATE ${table} SET ${assignments} WHERE id = ? AND profile_id = ?`).run(
-      ...cols.map((c) => data[c]),
-      req.params.id,
-      req.profileId
+    await db.run(
+      `UPDATE ${table} SET ${assignments} WHERE id = ? AND profile_id = ?`,
+      [...cols.map((c) => data[c]), req.params.id, req.profileId]
     );
-    const row = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(req.params.id);
+    const row = await db.get(`SELECT * FROM ${table} WHERE id = ?`, [req.params.id]);
     res.json(row);
   });
 
   // Suppression
-  router.delete('/:id', (req, res) => {
-    const info = db.prepare(`DELETE FROM ${table} WHERE id = ? AND profile_id = ?`).run(req.params.id, req.profileId);
+  router.delete('/:id', async (req, res) => {
+    const info = await db.run(`DELETE FROM ${table} WHERE id = ? AND profile_id = ?`, [req.params.id, req.profileId]);
     if (info.changes === 0) return res.status(404).json({ error: 'Introuvable' });
     res.status(204).end();
   });

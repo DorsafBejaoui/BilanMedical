@@ -5,7 +5,7 @@ import pdfParse from 'pdf-parse/lib/pdf-parse.js';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { existsSync } from 'fs';
-import db from './db.js';
+import db from './db/index.js';
 import { crudRouter } from './crud.js';
 import bloodRouter, { outOfRangeMarkers } from './blood.js';
 import profilesRouter from './profiles.js';
@@ -38,10 +38,10 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 // X-Profile-Id), afin que chaque membre du foyer ait son propre suivi.
 // Limité à /api pour ne jamais intercepter le service des fichiers statiques
 // du client (production) ni le fallback SPA.
-app.use('/api', (req, res, next) => {
+app.use('/api', async (req, res, next) => {
   const id = parseInt(req.header('X-Profile-Id'), 10);
   if (!id) return res.status(400).json({ error: 'Aucun profil sélectionné' });
-  const exists = db.prepare('SELECT id FROM profiles WHERE id = ?').get(id);
+  const exists = await db.get('SELECT id FROM profiles WHERE id = ?', [id]);
   if (!exists) return res.status(404).json({ error: 'Profil introuvable' });
   req.profileId = id;
   next();
@@ -71,33 +71,36 @@ app.use(
 app.use('/api/blood', bloodRouter);
 
 // Statistiques pour le tableau de bord (du profil courant)
-app.get('/api/stats', (req, res) => {
-  const count = (t) => db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE profile_id = ?`).get(req.profileId).n;
-  const nextAppointment = db
-    .prepare(`SELECT * FROM appointments WHERE profile_id = ? AND starts_at >= datetime('now') AND status = 'a_venir' ORDER BY starts_at ASC LIMIT 1`)
-    .get(req.profileId);
-  const lastRadiology = db
-    .prepare(`SELECT * FROM radiology_reports WHERE profile_id = ? ORDER BY date DESC LIMIT 1`)
-    .get(req.profileId);
+app.get('/api/stats', async (req, res) => {
+  const count = async (t) => (await db.get(`SELECT COUNT(*) AS n FROM ${t} WHERE profile_id = ?`, [req.profileId])).n;
+  const nextAppointment = await db.get(
+    `SELECT * FROM appointments WHERE profile_id = ? AND starts_at >= datetime('now') AND status = 'a_venir' ORDER BY starts_at ASC LIMIT 1`,
+    [req.profileId]
+  );
+  const lastRadiology = await db.get(
+    `SELECT * FROM radiology_reports WHERE profile_id = ? ORDER BY date DESC LIMIT 1`,
+    [req.profileId]
+  );
   res.json({
     counts: {
-      blood_tests: count('blood_tests'),
-      radiology: count('radiology_reports'),
-      appointments: count('appointments'),
-      summaries: count('summaries'),
-      medications: count('medications'),
+      blood_tests: await count('blood_tests'),
+      radiology: await count('radiology_reports'),
+      appointments: await count('appointments'),
+      summaries: await count('summaries'),
+      medications: await count('medications'),
     },
     nextAppointment: nextAppointment || null,
     lastRadiology: lastRadiology || null,
-    outOfRange: outOfRangeMarkers(req.profileId),
+    outOfRange: await outOfRangeMarkers(req.profileId),
   });
 });
 
 // Série temporelle d'un type de mesure (pour les graphiques)
-app.get('/api/measurements/series/:type', (req, res) => {
-  const rows = db
-    .prepare(`SELECT id, value, value2, unit, measured_at FROM measurements WHERE profile_id = ? AND type = ? ORDER BY measured_at ASC`)
-    .all(req.profileId, req.params.type);
+app.get('/api/measurements/series/:type', async (req, res) => {
+  const rows = await db.all(
+    `SELECT id, value, value2, unit, measured_at FROM measurements WHERE profile_id = ? AND type = ? ORDER BY measured_at ASC`,
+    [req.profileId, req.params.type]
+  );
   res.json(rows);
 });
 
@@ -107,11 +110,11 @@ const PROFILE_FIELDS = [
   'family_history', 'notes', 'last_mammography', 'last_cervical', 'last_colorectal',
 ];
 
-app.get('/api/profile', (req, res) => {
-  res.json(db.prepare('SELECT * FROM profiles WHERE id = ?').get(req.profileId));
+app.get('/api/profile', async (req, res) => {
+  res.json(await db.get('SELECT * FROM profiles WHERE id = ?', [req.profileId]));
 });
 
-app.put('/api/profile', (req, res) => {
+app.put('/api/profile', async (req, res) => {
   const data = {};
   for (const f of PROFILE_FIELDS) {
     if (req.body[f] !== undefined) data[f] = req.body[f] === '' ? null : req.body[f];
@@ -119,42 +122,45 @@ app.put('/api/profile', (req, res) => {
   if (data.smoker !== undefined) data.smoker = data.smoker ? 1 : 0;
   const cols = Object.keys(data);
   if (cols.length) {
-    db.prepare(`UPDATE profiles SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
-      .run(...cols.map((c) => data[c]), req.profileId);
+    await db.run(
+      `UPDATE profiles SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`,
+      [...cols.map((c) => data[c]), req.profileId]
+    );
   }
-  res.json(db.prepare('SELECT * FROM profiles WHERE id = ?').get(req.profileId));
+  res.json(await db.get('SELECT * FROM profiles WHERE id = ?', [req.profileId]));
 });
 
 // Synthèse santé : profil + dépistages + marqueurs hors plage
-app.get('/api/synthesis', (req, res) => {
-  const profile = db.prepare('SELECT * FROM profiles WHERE id = ?').get(req.profileId);
+app.get('/api/synthesis', async (req, res) => {
+  const profile = await db.get('SELECT * FROM profiles WHERE id = ?', [req.profileId]);
   if (!profile.weight_kg) {
-    const w = db.prepare(`SELECT value FROM measurements WHERE profile_id = ? AND type = 'poids' ORDER BY measured_at DESC LIMIT 1`).get(req.profileId);
+    const w = await db.get(`SELECT value FROM measurements WHERE profile_id = ? AND type = 'poids' ORDER BY measured_at DESC LIMIT 1`, [req.profileId]);
     if (w) profile.weight_kg = w.value;
   }
-  profile.activities = db.prepare('SELECT * FROM profile_activities WHERE profile_id = ? ORDER BY created_at ASC').all(req.profileId);
-  const summaries = db.prepare('SELECT title, content, tags, date FROM summaries WHERE profile_id = ?').all(req.profileId);
-  const medications = db.prepare('SELECT name, theme, notes FROM medications WHERE profile_id = ?').all(req.profileId);
+  profile.activities = await db.all('SELECT * FROM profile_activities WHERE profile_id = ? ORDER BY created_at ASC', [req.profileId]);
+  const summaries = await db.all('SELECT title, content, tags, date FROM summaries WHERE profile_id = ?', [req.profileId]);
+  const medications = await db.all('SELECT name, theme, notes FROM medications WHERE profile_id = ?', [req.profileId]);
   const context = buildContext(summaries, medications);
-  res.json(buildSynthesis(profile, outOfRangeMarkers(req.profileId), context));
+  res.json(buildSynthesis(profile, await outOfRangeMarkers(req.profileId), context));
 });
 
 // Activités physiques (liste, ajout, suppression)
-app.get('/api/profile/activities', (req, res) => {
-  res.json(db.prepare('SELECT * FROM profile_activities WHERE profile_id = ? ORDER BY created_at ASC').all(req.profileId));
+app.get('/api/profile/activities', async (req, res) => {
+  res.json(await db.all('SELECT * FROM profile_activities WHERE profile_id = ? ORDER BY created_at ASC', [req.profileId]));
 });
 
-app.post('/api/profile/activities', (req, res) => {
+app.post('/api/profile/activities', async (req, res) => {
   const { activity_type, frequency, duration } = req.body;
   if (!activity_type) return res.status(400).json({ error: 'Type requis' });
-  const r = db.prepare(
-    'INSERT INTO profile_activities (activity_type, frequency, duration, profile_id) VALUES (?, ?, ?, ?)'
-  ).run(activity_type, frequency || null, duration || null, req.profileId);
-  res.status(201).json(db.prepare('SELECT * FROM profile_activities WHERE id = ?').get(r.lastInsertRowid));
+  const r = await db.run(
+    'INSERT INTO profile_activities (activity_type, frequency, duration, profile_id) VALUES (?, ?, ?, ?)',
+    [activity_type, frequency || null, duration || null, req.profileId]
+  );
+  res.status(201).json(await db.get('SELECT * FROM profile_activities WHERE id = ?', [r.lastInsertRowid]));
 });
 
-app.delete('/api/profile/activities/:id', (req, res) => {
-  db.prepare('DELETE FROM profile_activities WHERE id = ? AND profile_id = ?').run(req.params.id, req.profileId);
+app.delete('/api/profile/activities/:id', async (req, res) => {
+  await db.run('DELETE FROM profile_activities WHERE id = ? AND profile_id = ?', [req.params.id, req.profileId]);
   res.status(204).end();
 });
 
@@ -162,43 +168,46 @@ app.delete('/api/profile/activities/:id', (req, res) => {
 const radioUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 const RADIO_FIELDS = ['date', 'exam_type', 'body_part', 'doctor', 'facility', 'conclusion', 'notes', 'pdf_text', 'filename'];
 
-app.get('/api/radiology', (req, res) => {
-  const rows = db.prepare('SELECT * FROM radiology_reports WHERE profile_id = ? ORDER BY date DESC').all(req.profileId);
+app.get('/api/radiology', async (req, res) => {
+  const rows = await db.all('SELECT * FROM radiology_reports WHERE profile_id = ? ORDER BY date DESC', [req.profileId]);
   res.json(annotateReports(rows));
 });
 
-app.get('/api/radiology/:id', (req, res) => {
-  const row = db.prepare('SELECT * FROM radiology_reports WHERE id = ? AND profile_id = ?').get(req.params.id, req.profileId);
+app.get('/api/radiology/:id', async (req, res) => {
+  const row = await db.get('SELECT * FROM radiology_reports WHERE id = ? AND profile_id = ?', [req.params.id, req.profileId]);
   if (!row) return res.status(404).json({ error: 'Rapport introuvable' });
   res.json(annotateReport(row));
 });
 
-app.post('/api/radiology', (req, res) => {
+app.post('/api/radiology', async (req, res) => {
   const data = {};
   for (const f of RADIO_FIELDS) if (req.body[f] !== undefined) data[f] = req.body[f] || null;
   if (!data.date) return res.status(400).json({ error: 'La date est requise' });
   data.profile_id = req.profileId;
   const cols = Object.keys(data);
-  const row = db.prepare(
-    `INSERT INTO radiology_reports (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`
-  ).run(...cols.map((c) => data[c]));
-  res.status(201).json(annotateReport(db.prepare('SELECT * FROM radiology_reports WHERE id = ?').get(row.lastInsertRowid)));
+  const row = await db.run(
+    `INSERT INTO radiology_reports (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+    cols.map((c) => data[c])
+  );
+  res.status(201).json(annotateReport(await db.get('SELECT * FROM radiology_reports WHERE id = ?', [row.lastInsertRowid])));
 });
 
-app.put('/api/radiology/:id', (req, res) => {
+app.put('/api/radiology/:id', async (req, res) => {
   const data = {};
   for (const f of RADIO_FIELDS) if (req.body[f] !== undefined) data[f] = req.body[f] || null;
   const cols = Object.keys(data);
   if (!cols.length) return res.status(400).json({ error: 'Rien à mettre à jour' });
-  db.prepare(`UPDATE radiology_reports SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ? AND profile_id = ?`)
-    .run(...cols.map((c) => data[c]), req.params.id, req.profileId);
-  const row = db.prepare('SELECT * FROM radiology_reports WHERE id = ? AND profile_id = ?').get(req.params.id, req.profileId);
+  await db.run(
+    `UPDATE radiology_reports SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ? AND profile_id = ?`,
+    [...cols.map((c) => data[c]), req.params.id, req.profileId]
+  );
+  const row = await db.get('SELECT * FROM radiology_reports WHERE id = ? AND profile_id = ?', [req.params.id, req.profileId]);
   if (!row) return res.status(404).json({ error: 'Rapport introuvable' });
   res.json(annotateReport(row));
 });
 
-app.delete('/api/radiology/:id', (req, res) => {
-  db.prepare('DELETE FROM radiology_reports WHERE id = ? AND profile_id = ?').run(req.params.id, req.profileId);
+app.delete('/api/radiology/:id', async (req, res) => {
+  await db.run('DELETE FROM radiology_reports WHERE id = ? AND profile_id = ?', [req.params.id, req.profileId]);
   res.status(204).end();
 });
 
