@@ -30,6 +30,10 @@ async function tryOcr(buffer) {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const isProd = process.env.NODE_ENV === 'production';
+// Vercel définit automatiquement cette variable (build et exécution) :
+// sert à distinguer « production Electron » (sert les fichiers statiques et
+// écoute un port) de « production web » (Vercel gère ça lui-même).
+const isVercel = !!process.env.VERCEL;
 
 const app = express();
 if (!isProd) app.use(cors());   // CORS inutile en prod (même origine localhost)
@@ -265,9 +269,10 @@ app.post('/api/radiology/import', radioUpload.single('file'), async (req, res) =
   res.json({ pdf_text: text, filename: req.file.originalname, ocr, ocrInfo });
 });
 
-// En production (Electron), servir les fichiers statiques du client React.
+// En production Electron (jamais sur Vercel, qui sert lui-même le build
+// client via outputDirectory), servir les fichiers statiques du client React.
 // client/dist/ se trouve deux niveaux au-dessus de server/src/
-if (isProd) {
+if (isProd && !isVercel) {
   const clientDist = join(__dirname, '..', '..', 'client', 'dist');
   if (existsSync(clientDist)) {
     app.use(express.static(clientDist));
@@ -280,5 +285,11 @@ if (isProd) {
   }
 }
 
-const PORT = process.env.PORT || 3001;
-app.listen(PORT, () => console.log(`API BilanMedical sur http://localhost:${PORT}`));
+// Sur Vercel, ce module est importé par api/[...path].js (fonction
+// serverless) qui gère lui-même l'écoute des requêtes : pas de app.listen().
+if (!isVercel) {
+  const PORT = process.env.PORT || 3001;
+  app.listen(PORT, () => console.log(`API BilanMedical sur http://localhost:${PORT}`));
+}
+
+export default app;
