@@ -4,7 +4,6 @@ import pdfParse from 'pdf-parse/lib/pdf-parse.js';
 import db from './db/index.js';
 import { CATALOG } from './catalog.js';
 import { getInsight } from './insights.js';
-import { ocrPdf } from './ocr.js';
 
 const router = Router();
 const upload = multer({
@@ -15,6 +14,17 @@ const upload = multer({
 // En dessous de ce nombre de caractères utiles, un PDF est considéré comme un
 // scan (image) sans couche de texte exploitable → on bascule sur l'OCR.
 const MIN_NATIVE_TEXT_LENGTH = 20;
+
+// L'OCR (tesseract.js, rendu d'image) est désactivé sur le déploiement web
+// (Vercel) : modules trop lourds pour une fonction serverless. Import
+// dynamique uniquement si activé, pour ne jamais charger ces dépendances
+// inutilement.
+const OCR_ENABLED = process.env.OCR_ENABLED !== 'false';
+async function tryOcr(buffer) {
+  if (!OCR_ENABLED) return null;
+  const { ocrPdf } = await import('./ocr.js');
+  return ocrPdf(buffer);
+}
 
 // Récupère un rapport complet avec ses résultats (du profil donné)
 async function getTest(id, profileId) {
@@ -341,7 +351,7 @@ router.put('/references/:marker', async (req, res) => {
   const { unit, ref_min, ref_max, theme } = req.body;
   await db.run(
     `INSERT INTO marker_references (profile_id, marker, theme, unit, ref_min, ref_max, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(profile_id, marker) DO UPDATE SET
        theme = excluded.theme, unit = excluded.unit,
        ref_min = excluded.ref_min, ref_max = excluded.ref_max,
@@ -353,6 +363,7 @@ router.put('/references/:marker', async (req, res) => {
       unit || null,
       ref_min === '' || ref_min == null ? null : Number(ref_min),
       ref_max === '' || ref_max == null ? null : Number(ref_max),
+      new Date().toISOString(),
     ]
   );
   res.json({ ok: true });
@@ -401,12 +412,12 @@ router.post('/references/import', upload.single('file'), async (req, res) => {
       if (ref_min === null && ref_max === null) { errors.push(`Ligne ${i + 1} (${marker}) : aucune valeur min/max`); continue; }
       await tx.run(
         `INSERT INTO marker_references (profile_id, marker, theme, unit, ref_min, ref_max, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(profile_id, marker) DO UPDATE SET
            theme = excluded.theme, unit = excluded.unit,
            ref_min = excluded.ref_min, ref_max = excluded.ref_max,
            updated_at = excluded.updated_at`,
-        [req.profileId, marker, cat ? cat.theme : null, unit, ref_min, ref_max]
+        [req.profileId, marker, cat ? cat.theme : null, unit, ref_min, ref_max, new Date().toISOString()]
       );
       count++;
     }
@@ -433,12 +444,18 @@ router.post('/import', upload.single('file'), async (req, res) => {
   // caractères (OCR) sur chaque page.
   if (text.replace(/\s+/g, '').length < MIN_NATIVE_TEXT_LENGTH) {
     try {
-      const result = await ocrPdf(req.file.buffer);
-      if (result.text) { text = result.text; ocr = true; }
+      const result = await tryOcr(req.file.buffer);
+      if (result?.text) { text = result.text; ocr = true; }
     } catch { /* on retombe sur le texte natif (éventuellement vide) si l'OCR échoue */ }
   }
 
-  if (!text) return res.status(400).json({ error: 'PDF illisible ou protégé (même après OCR)' });
+  if (!text) {
+    return res.status(400).json({
+      error: OCR_ENABLED
+        ? 'PDF illisible ou protégé (même après OCR)'
+        : "PDF illisible : il s'agit probablement d'un scan. L'OCR n'est pas disponible sur cette version web — importez-le depuis l'application locale, ou saisissez les valeurs manuellement.",
+    });
+  }
 
   const draft = extractFromText(text);
   res.json({ ...draft, source: req.file.originalname, ocr });

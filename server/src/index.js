@@ -12,11 +12,21 @@ import profilesRouter from './profiles.js';
 import { buildSynthesis } from './synthesis.js';
 import { buildContext } from './context.js';
 import { annotateReport, annotateReports } from './reportSummary.js';
-import { ocrPdf } from './ocr.js';
 
 // En dessous de ce nombre de caractères utiles, un PDF est considéré comme un
 // scan (image) sans couche de texte exploitable → on bascule sur l'OCR.
 const MIN_NATIVE_TEXT_LENGTH = 20;
+
+// L'OCR (tesseract.js, rendu d'image) est désactivé sur le déploiement web
+// (Vercel) : modules trop lourds pour une fonction serverless. Import
+// dynamique uniquement si activé, pour ne jamais charger ces dépendances
+// inutilement.
+const OCR_ENABLED = process.env.OCR_ENABLED !== 'false';
+async function tryOcr(buffer) {
+  if (!OCR_ENABLED) return null;
+  const { ocrPdf } = await import('./ocr.js');
+  return ocrPdf(buffer);
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const isProd = process.env.NODE_ENV === 'production';
@@ -73,9 +83,11 @@ app.use('/api/blood', bloodRouter);
 // Statistiques pour le tableau de bord (du profil courant)
 app.get('/api/stats', async (req, res) => {
   const count = async (t) => (await db.get(`SELECT COUNT(*) AS n FROM ${t} WHERE profile_id = ?`, [req.profileId])).n;
+  // "now" calculée côté application (et non via une fonction SQL) pour rester
+  // portable entre SQLite (local) et Postgres (web) ; même format que starts_at.
   const nextAppointment = await db.get(
-    `SELECT * FROM appointments WHERE profile_id = ? AND starts_at >= datetime('now') AND status = 'a_venir' ORDER BY starts_at ASC LIMIT 1`,
-    [req.profileId]
+    `SELECT * FROM appointments WHERE profile_id = ? AND starts_at >= ? AND status = 'a_venir' ORDER BY starts_at ASC LIMIT 1`,
+    [req.profileId, new Date().toISOString()]
   );
   const lastRadiology = await db.get(
     `SELECT * FROM radiology_reports WHERE profile_id = ? ORDER BY date DESC LIMIT 1`,
@@ -231,8 +243,8 @@ app.post('/api/radiology/import', radioUpload.single('file'), async (req, res) =
   // caractères (OCR) sur chaque page.
   if (text.replace(/\s+/g, '').length < MIN_NATIVE_TEXT_LENGTH) {
     try {
-      const result = await ocrPdf(req.file.buffer);
-      if (result.text) {
+      const result = await tryOcr(req.file.buffer);
+      if (result?.text) {
         text = result.text;
         ocr = true;
         ocrInfo = { pageCount: result.pageCount, pagesProcessed: result.pagesProcessed, truncated: result.truncated };
@@ -242,7 +254,13 @@ app.post('/api/radiology/import', radioUpload.single('file'), async (req, res) =
     }
   }
 
-  if (!text) return res.status(422).json({ error: 'Impossible de lire le PDF : aucun texte détecté (même après OCR)' });
+  if (!text) {
+    return res.status(422).json({
+      error: OCR_ENABLED
+        ? 'Impossible de lire le PDF : aucun texte détecté (même après OCR)'
+        : "PDF illisible : il s'agit probablement d'un scan. L'OCR n'est pas disponible sur cette version web — importez-le depuis l'application locale, ou saisissez les informations manuellement.",
+    });
+  }
 
   res.json({ pdf_text: text, filename: req.file.originalname, ocr, ocrInfo });
 });
