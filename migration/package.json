@@ -1,0 +1,14 @@
+{
+  "name": "bilanmedical-migration",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Script ponctuel : copie les données de la base SQLite locale vers Supabase (Postgres). Lecture seule sur le SQLite local — aucune écriture.",
+  "scripts": {
+    "export-import": "node export-import.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "postgres": "^4.3.0"
+  }
+}
