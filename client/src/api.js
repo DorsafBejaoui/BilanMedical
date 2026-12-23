@@ -63,7 +63,7 @@ export const api = {
     activities: {
       list: () => request('/profile/activities'),
       add: (body) => request('/profile/activities', { method: 'POST', body }),
-      remove: (id) => request(`/profile/activities/${id}`, { method: 'DELETE' }),
+      remove: (id) => request(`/profile/activities?id=${id}`, { method: 'DELETE' }),
     },
   },
   synthesis: () => request('/synthesis'),

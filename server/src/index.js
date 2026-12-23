@@ -175,8 +175,8 @@ app.post('/api/profile/activities', async (req, res) => {
   res.status(201).json(await db.get('SELECT * FROM profile_activities WHERE id = ?', [r.lastInsertRowid]));
 });
 
-app.delete('/api/profile/activities/:id', async (req, res) => {
-  await db.run('DELETE FROM profile_activities WHERE id = ? AND profile_id = ?', [req.params.id, req.profileId]);
+app.delete('/api/profile/activities', async (req, res) => {
+  await db.run('DELETE FROM profile_activities WHERE id = ? AND profile_id = ?', [req.query.id, req.profileId]);
   res.status(204).end();
 });
 
