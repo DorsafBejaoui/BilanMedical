@@ -9,6 +9,12 @@
     }
   },
   "rewrites": [
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/synthese", "destination": "/index.html" },
+    { "source": "/bilans-sanguins", "destination": "/index.html" },
+    { "source": "/radiologie", "destination": "/index.html" },
+    { "source": "/medicaments", "destination": "/index.html" },
+    { "source": "/rendez-vous", "destination": "/index.html" },
+    { "source": "/resumes", "destination": "/index.html" },
+    { "source": "/profil", "destination": "/index.html" }
   ]
 }
