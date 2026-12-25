@@ -159,7 +159,7 @@ function SecuritySection() {
       </p>
       {pwdErr && <p className="error">{pwdErr}</p>}
       {pwdMsg && <p>{pwdMsg}</p>}
-      <form onSubmit={changePassword} className="form-row" style={{ alignItems: 'flex-end' }}>
+      <form onSubmit={changePassword} className="form form-row" style={{ alignItems: 'flex-end' }}>
         <label>
           Mot de passe actuel
           <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
@@ -180,7 +180,7 @@ function SecuritySection() {
       </p>
       {emailErr && <p className="error">{emailErr}</p>}
       {emailMsg && <p>{emailMsg}</p>}
-      <form onSubmit={saveEmail} className="form-row" style={{ alignItems: 'flex-end' }}>
+      <form onSubmit={saveEmail} className="form form-row" style={{ alignItems: 'flex-end' }}>
         <label>
           Email de récupération
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="vous@exemple.com" required />
