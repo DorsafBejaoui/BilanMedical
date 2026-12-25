@@ -38,7 +38,9 @@ export default function App() {
   // reste `null` tant qu'on ne sait pas (évite un flash de l'écran de
   // connexion sur l'app locale, où il est toujours faux).
   const [authRequired, setAuthRequired] = useState(null);
-  const [authenticated, setAuthenticated] = useState(false);
+  // null = pas encore vérifié (évite d'afficher brièvement l'écran de
+  // connexion le temps que la session existante soit confirmée).
+  const [authenticated, setAuthenticated] = useState(null);
 
   const loadProfiles = () => api.profiles.list().then(setProfiles).catch((e) => setError(e.message));
 
@@ -76,8 +78,9 @@ export default function App() {
 
   if (error) return <div className="page"><p className="error">{error}</p></div>;
   if (authRequired === null) return <div className="page"><p className="muted">Chargement…</p></div>;
+  if (authRequired && authenticated === null) return <div className="page"><p className="muted">Chargement…</p></div>;
 
-  if (authRequired && !authenticated) {
+  if (authRequired && authenticated === false) {
     return <Login onSuccess={() => { setAuthenticated(true); loadProfiles(); }} />;
   }
 
