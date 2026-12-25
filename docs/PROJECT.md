@@ -30,7 +30,9 @@ Statuts : 📋 À faire · 🔄 En cours · ✅ Fait
 
 | # | Titre | Statut | Notes |
 |---|---|---|---|
-| — | *(backlog vide pour l'instant — à remplir lors de la prochaine session PM)* | | |
+| 1 | Durcir l'authentification web | 📋 À faire | Priorité proposée : haute. Détails transmis à la session PM, à ne pas écrire ici (dépôt public) |
+| 2 | Router tout `/api/*` vers une seule fonction Vercel | 📋 À faire | Une réécriture explicite `/api/(.*)` vers un point d'entrée unique remplacerait les 12 fichiers et lèverait la contrainte de quota. À valider sur un déploiement de preview |
+| 3 | Vérifier en production les actions jamais testées | 📋 À faire | Modifier/supprimer dans chaque module, import PDF, import CSV, graphique du tableau de bord. Seul l'affichage a été confirmé |
 
 ### Idées identifiées mais non priorisées
 
@@ -76,6 +78,10 @@ Statuts : 📋 À faire · 🔄 En cours · ✅ Fait
 - **Cause** : aucune adresse de récupération encore enregistrée côté utilisatrice (champ vide en base) — comportement attendu du système (pas d'erreur, juste rien à envoyer)
 - **Fix** : aucun, pédagogie — rappeler qu'il faut enregistrer l'email de récupération dans Mon profil → Sécurité avant de tester "mot de passe oublié"
 
+### 9. Migration : 16 valeurs usuelles non reprises
+- **Constat** : l'export local contenait 88 valeurs usuelles, 72 ont été importées dans Supabase. Les 16 manquantes étaient des doublons au nom mal encodé (ex. `Cholest�rol total`), chacun ayant une version correcte et plus récente, elle bien importée
+- **Reste à faire** : rien côté web ; les doublons existent toujours dans la base locale
+
 ## Organisation du travail : session PM vs sessions de dev
 
 - **Session PM** (celle qui lit ce document en premier) : rôle de chef de projet technique senior. Comprend le besoin, le challenge, le découpe en tickets clairs dans ce document, et **déclenche les sessions de dev** correspondantes (outil d'orchestration `create_session`, contexte du ticket injecté directement). Peut toucher au code ponctuellement (petite correction, revue, dépannage) mais la propriété de la qualité du code et l'implémentation des tickets reviennent aux sessions de dev — idéalement une session dédiée/spécialisée par ticket ou par type de fonctionnalité, pour ne pas faire exploser son propre contexte.
@@ -84,6 +90,7 @@ Statuts : 📋 À faire · 🔄 En cours · ✅ Fait
 
 ## Conventions de travail (rappel pour toute session, PM ou dev)
 
+- **Le dépôt est public** : jamais de secret, de donnée médicale ni de détail de faille non corrigée dans le code, les docs ou les messages de commit
 - Jamais de modification qui dégrade le comportement de l'app locale (Electron/SQLite) — toujours tester en local avant de pousser
 - Toute nouvelle route `/api/*` doit respecter le piège Vercel n°2 (voir ARCHITECTURE.md) et vérifier le compte de fonctions avant ajout
 - Toujours vérifier/tester sur l'URL stable `bilanmedical-web.vercel.app`, jamais une URL de déploiement figée
