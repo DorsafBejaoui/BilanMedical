@@ -49,7 +49,11 @@ body {
 .nav-link.active { background: rgba(255, 255, 255, 0.18); color: #fff; }
 .nav-icon { font-size: 18px; }
 .sidebar-footer { font-size: 11px; color: #93c5fd; text-align: center; margin-top: 12px; }
-.sidebar-logout { margin-top: 8px; width: 100%; }
+.sidebar-logout {
+  margin-top: 8px; width: 100%;
+  color: #e0e7ff; border: 1px solid rgba(224, 231, 255, 0.35);
+}
+.sidebar-logout:hover { background: rgba(255, 255, 255, 0.12); }
 
 /* Sélecteur de profil dans la barre latérale */
 .profile-switcher {
