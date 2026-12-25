@@ -44,6 +44,18 @@ async function uploadRequest(path, formData) {
 }
 
 export const api = {
+  health: () => request('/health'),
+  auth: {
+    status: () => request('/auth'),
+    login: (password) => request('/auth', { method: 'POST', body: { action: 'login', password } }),
+    logout: () => request('/auth', { method: 'POST', body: { action: 'logout' } }),
+    changePassword: (currentPassword, newPassword) =>
+      request('/auth', { method: 'POST', body: { action: 'change-password', currentPassword, newPassword } }),
+    setResetEmail: (email) => request('/auth', { method: 'POST', body: { action: 'set-reset-email', email } }),
+    forgotPassword: () => request('/auth', { method: 'POST', body: { action: 'forgot-password' } }),
+    resetPassword: (token, newPassword) =>
+      request('/auth', { method: 'POST', body: { action: 'reset-password', token, newPassword } }),
+  },
   profiles: {
     list: () => request('/profiles'),
     create: (body) => request('/profiles', { method: 'POST', body }),

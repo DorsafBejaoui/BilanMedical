@@ -49,6 +49,7 @@ body {
 .nav-link.active { background: rgba(255, 255, 255, 0.18); color: #fff; }
 .nav-icon { font-size: 18px; }
 .sidebar-footer { font-size: 11px; color: #93c5fd; text-align: center; margin-top: 12px; }
+.sidebar-logout { margin-top: 8px; width: 100%; }
 
 /* Sélecteur de profil dans la barre latérale */
 .profile-switcher {
@@ -130,6 +131,10 @@ body {
 .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
 .btn.ghost:hover { background: #f3f4f6; }
 .btn.small { padding: 6px 12px; font-size: 13px; }
+.link-btn {
+  background: none; border: none; padding: 0; color: var(--primary);
+  font-size: 13px; cursor: pointer; text-decoration: underline;
+}
 .icon-btn {
   background: transparent; border: none; cursor: pointer; font-size: 16px;
   padding: 6px; border-radius: 8px; transition: background 0.15s;

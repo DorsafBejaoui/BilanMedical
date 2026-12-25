@@ -113,7 +113,85 @@ function ActivitySection() {
   );
 }
 
-export default function Profil({ onProfileUpdated }) {
+function SecuritySection() {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [pwdMsg, setPwdMsg] = useState(null);
+  const [pwdErr, setPwdErr] = useState(null);
+
+  const [email, setEmail] = useState('');
+  const [emailMsg, setEmailMsg] = useState(null);
+  const [emailErr, setEmailErr] = useState(null);
+
+  const changePassword = async (e) => {
+    e.preventDefault();
+    setPwdErr(null);
+    setPwdMsg(null);
+    if (next !== confirm) return setPwdErr('Les deux mots de passe ne correspondent pas');
+    try {
+      await api.auth.changePassword(current, next);
+      setPwdMsg('Mot de passe mis à jour.');
+      setCurrent(''); setNext(''); setConfirm('');
+    } catch (err) {
+      setPwdErr(err.message);
+    }
+  };
+
+  const saveEmail = async (e) => {
+    e.preventDefault();
+    setEmailErr(null);
+    setEmailMsg(null);
+    try {
+      await api.auth.setResetEmail(email);
+      setEmailMsg('Email de récupération enregistré.');
+    } catch (err) {
+      setEmailErr(err.message);
+    }
+  };
+
+  return (
+    <fieldset className="fieldset">
+      <legend>🔒 Sécurité de l'accès au site</legend>
+
+      <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
+        Mot de passe partagé pour accéder au site (différent du compte local sur votre ordinateur).
+      </p>
+      {pwdErr && <p className="error">{pwdErr}</p>}
+      {pwdMsg && <p>{pwdMsg}</p>}
+      <form onSubmit={changePassword} className="form-row" style={{ alignItems: 'flex-end' }}>
+        <label>
+          Mot de passe actuel
+          <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+        </label>
+        <label>
+          Nouveau mot de passe
+          <input type="password" value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required />
+        </label>
+        <label>
+          Confirmer
+          <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={8} required />
+        </label>
+        <button type="submit" className="btn">Changer le mot de passe</button>
+      </form>
+
+      <p className="muted" style={{ fontSize: 12, marginTop: 16 }}>
+        Adresse email utilisée pour recevoir un lien en cas de mot de passe oublié.
+      </p>
+      {emailErr && <p className="error">{emailErr}</p>}
+      {emailMsg && <p>{emailMsg}</p>}
+      <form onSubmit={saveEmail} className="form-row" style={{ alignItems: 'flex-end' }}>
+        <label>
+          Email de récupération
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="vous@exemple.com" required />
+        </label>
+        <button type="submit" className="btn ghost">Enregistrer</button>
+      </form>
+    </fieldset>
+  );
+}
+
+export default function Profil({ onProfileUpdated, authRequired }) {
   const [form, setForm] = useState(empty);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState(null);
@@ -240,6 +318,12 @@ export default function Profil({ onProfileUpdated }) {
           <button type="submit" className="btn">Enregistrer le profil</button>
         </div>
       </form>
+
+      {authRequired && (
+        <div className="panel" style={{ maxWidth: 640, marginTop: 16 }}>
+          <SecuritySection />
+        </div>
+      )}
     </div>
   );
 }

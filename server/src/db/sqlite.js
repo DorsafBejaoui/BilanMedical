@@ -244,6 +244,18 @@ raw.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (profile_id, marker)
   );
+
+  -- Authentification du déploiement web (voir server/src/auth.js). Jamais
+  -- utilisée en local/Electron (aucune connexion requise), mais la table
+  -- existe pour que le code partagé n'échoue pas s'il est appelé par erreur.
+  CREATE TABLE IF NOT EXISTS site_auth (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    password_hash       TEXT NOT NULL,
+    reset_email         TEXT,
+    reset_token         TEXT,
+    reset_token_expires TEXT,
+    updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 if (mrExists && !mrHasProfileId) {
   const firstProfileId = raw.prepare('SELECT id FROM profiles ORDER BY id ASC LIMIT 1').get()?.id;

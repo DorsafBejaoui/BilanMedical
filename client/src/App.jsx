@@ -10,6 +10,8 @@ import Resumes from './pages/Resumes.jsx';
 import Medicaments from './pages/Medicaments.jsx';
 import Synthese from './pages/Synthese.jsx';
 import Profil from './pages/Profil.jsx';
+import Login from './pages/Login.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
 
 const nav = [
   { to: '/', label: 'Tableau de bord', icon: '🏠', end: true },
@@ -23,12 +25,36 @@ const nav = [
 ];
 
 export default function App() {
+  // La réinitialisation de mot de passe doit rester accessible même sans
+  // être connecté — on la sert avant tout le reste, quel que soit l'état.
+  if (window.location.pathname === '/reinitialiser-mot-de-passe') {
+    return <ResetPassword />;
+  }
+
   const [profiles, setProfiles] = useState(null); // null = chargement
   const [currentId, setCurrentId] = useState(getCurrentProfileId());
   const [error, setError] = useState(null);
+  // Authentification web uniquement (compte familial partagé). authRequired
+  // reste `null` tant qu'on ne sait pas (évite un flash de l'écran de
+  // connexion sur l'app locale, où il est toujours faux).
+  const [authRequired, setAuthRequired] = useState(null);
+  const [authenticated, setAuthenticated] = useState(false);
 
   const loadProfiles = () => api.profiles.list().then(setProfiles).catch((e) => setError(e.message));
-  useEffect(() => { loadProfiles(); }, []);
+
+  useEffect(() => {
+    api.health().then((h) => {
+      setAuthRequired(h.authRequired);
+      if (!h.authRequired) {
+        loadProfiles();
+        return;
+      }
+      api.auth.status().then(({ authenticated: ok }) => {
+        setAuthenticated(ok);
+        if (ok) loadProfiles();
+      });
+    }).catch((e) => setError(e.message));
+  }, []);
 
   const selectProfile = (id) => {
     setCurrentProfileId(id);
@@ -40,7 +66,21 @@ export default function App() {
     setCurrentId(null);
   };
 
+  const logout = async () => {
+    await api.auth.logout().catch(() => {});
+    setCurrentProfileId(null);
+    setCurrentId(null);
+    setAuthenticated(false);
+    setProfiles(null);
+  };
+
   if (error) return <div className="page"><p className="error">{error}</p></div>;
+  if (authRequired === null) return <div className="page"><p className="muted">Chargement…</p></div>;
+
+  if (authRequired && !authenticated) {
+    return <Login onSuccess={() => { setAuthenticated(true); loadProfiles(); }} />;
+  }
+
   if (!profiles) return <div className="page"><p className="muted">Chargement…</p></div>;
 
   const current = profiles.find((p) => p.id === currentId);
@@ -80,13 +120,18 @@ export default function App() {
             </NavLink>
           ))}
         </nav>
+        {authRequired && (
+          <button type="button" className="btn ghost small sidebar-logout" onClick={logout}>
+            Se déconnecter
+          </button>
+        )}
         <footer className="sidebar-footer">Données stockées localement</footer>
       </aside>
       <main className="content">
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/synthese" element={<Synthese />} />
-          <Route path="/profil" element={<Profil onProfileUpdated={loadProfiles} />} />
+          <Route path="/profil" element={<Profil onProfileUpdated={loadProfiles} authRequired={authRequired} />} />
           <Route path="/bilans-sanguins" element={<BilansSanguins />} />
           <Route path="/radiologie" element={<Radiologie />} />
           <Route path="/medicaments" element={<Medicaments />} />

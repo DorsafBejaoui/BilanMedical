@@ -15,6 +15,7 @@
     { "source": "/medicaments", "destination": "/index.html" },
     { "source": "/rendez-vous", "destination": "/index.html" },
     { "source": "/resumes", "destination": "/index.html" },
-    { "source": "/profil", "destination": "/index.html" }
+    { "source": "/profil", "destination": "/index.html" },
+    { "source": "/reinitialiser-mot-de-passe", "destination": "/index.html" }
   ]
 }

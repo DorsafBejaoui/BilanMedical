@@ -12,6 +12,7 @@ import profilesRouter from './profiles.js';
 import { buildSynthesis } from './synthesis.js';
 import { buildContext } from './context.js';
 import { annotateReport, annotateReports } from './reportSummary.js';
+import authRouter, { requireSession } from './auth.js';
 
 // En dessous de ce nombre de caractères utiles, un PDF est considéré comme un
 // scan (image) sans couche de texte exploitable → on bascule sur l'OCR.
@@ -42,11 +43,22 @@ if (!isProd) app.use(cors());   // CORS inutile en prod (même origine localhost
 // l'enregistrement d'un rapport un peu long.
 app.use(express.json({ limit: '15mb' }));
 
+// Authentification de l'application web (compte familial unique) : jamais
+// de session requise pour appeler /api/auth lui-même (c'est par là qu'on se
+// connecte), ni pour le petit health-check.
+app.use('/api/auth', authRouter);
+app.get('/api/health', (req, res) => res.json({ ok: true, authRequired: isVercel }));
+
+// Sur le déploiement web uniquement, toute autre route /api/* exige une
+// session valide (cookie posé par /api/auth). L'app locale (Electron)
+// n'a pas cette contrainte — aucun login n'y est demandé.
+if (isVercel) {
+  app.use('/api', requireSession);
+}
+
 // Gestion des profils (liste, création, suppression) — pas de profil requis,
 // c'est elle qui permet justement d'en choisir un.
 app.use('/api/profiles', profilesRouter);
-
-app.get('/api/health', (req, res) => res.json({ ok: true }));
 
 // Pour le reste des routes /api, un profil actif est requis (en-tête
 // X-Profile-Id), afin que chaque membre du foyer ait son propre suivi.
