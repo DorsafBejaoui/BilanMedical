@@ -128,7 +128,9 @@ export default function App() {
             Se déconnecter
           </button>
         )}
-        <footer className="sidebar-footer">Données stockées localement</footer>
+        <footer className="sidebar-footer">
+          {authRequired ? 'Données hébergées en ligne (Supabase)' : 'Données stockées localement'}
+        </footer>
       </aside>
       <main className="content">
         <Routes>
