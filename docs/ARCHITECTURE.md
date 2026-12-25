@@ -15,6 +15,33 @@ Application de suivi médical personnel/familial, avec **deux déploiements à p
 
 **Règle d'or : ne jamais dégrader le comportement local.** Toute modification du code partagé (`server/src/*.js`, `client/src/*`) doit être testée en local (voir section Tests) avant d'être poussée, pour garantir l'absence de régression sur l'app Electron.
 
+## Modules de l'application (fonctionnalités actuelles)
+
+- **Tableau de bord** (`/`) — vue d'ensemble, stats rapides
+- **Synthèse santé** (`/synthese`) — résumé personnalisé (marqueurs hors norme, antécédents, activité physique)
+- **Bilans sanguins** (`/bilans-sanguins`) — saisie manuelle ou import PDF/OCR, résumé par thème, valeurs usuelles personnalisables, import CSV des références
+- **Rapports Médicaux** (`/radiologie`) — comptes-rendus d'imagerie/examens, import PDF avec extraction de texte
+- **Médicaments** (`/medicaments`) — suivi des traitements (dates, posologie, durée calculée automatiquement)
+- **Rendez-vous** (`/rendez-vous`) — tableau éditable, tri/filtre
+- **Résumés médicaux** (`/resumes`) — notes de synthèse libres par thème/pathologie
+- **Mon profil** (`/profil`) — infos personnelles, dépistages, activités physiques, et (web uniquement) section Sécurité (mot de passe, email de récupération)
+- **Multi-profils** — plusieurs membres de la famille, sélection au démarrage, données cloisonnées par `profile_id`
+
+## Démarrage en local (développement)
+
+```bash
+npm run install:all   # installe les dépendances racine + client
+npm run dev            # lance client (Vite, port 5173) + serveur (port 3001) en parallèle
+```
+Base SQLite créée automatiquement dans `data/bilanmedical.db` (ignoré par git). Pour un test isolé avec une base jetable, définir `DB_PATH=/chemin/vers/test.db` avant de lancer le serveur seul (`cd server && node src/index.js`).
+
+## Packaging Electron (app de bureau)
+
+- `electron/main.cjs` — point d'entrée Electron, sert les fichiers statiques du client buildé et démarre le serveur Express en interne
+- `electron-builder.yml` — configuration du packaging (installeur Windows/Mac/Linux)
+- `npm run electron:build` — build client + génère l'installeur Windows ; `electron:build:all` pour les trois plateformes
+- `scripts/postinstall.js` — exécute `electron-builder install-app-deps` après `npm install`, **sauf sur Vercel** (`process.env.VERCEL` détecté) où cette étape est inutile et casserait le build (voir pièges Vercel)
+
 ## Stack
 
 - **Backend** : Node.js ESM, Express
