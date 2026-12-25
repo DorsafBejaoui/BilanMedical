@@ -76,9 +76,14 @@ Statuts : 📋 À faire · 🔄 En cours · ✅ Fait
 - **Cause** : aucune adresse de récupération encore enregistrée côté utilisatrice (champ vide en base) — comportement attendu du système (pas d'erreur, juste rien à envoyer)
 - **Fix** : aucun, pédagogie — rappeler qu'il faut enregistrer l'email de récupération dans Mon profil → Sécurité avant de tester "mot de passe oublié"
 
-## Conventions de travail (rappel)
+## Organisation du travail : session PM vs sessions de dev
+
+- **Session PM** (celle qui lit ce document en premier) : rôle de chef de projet technique senior. Comprend le besoin, le challenge, le découpe en tickets clairs dans ce document, et **déclenche les sessions de dev** correspondantes (outil d'orchestration `create_session`, contexte du ticket injecté directement). Peut toucher au code ponctuellement (petite correction, revue, dépannage) mais la propriété de la qualité du code et l'implémentation des tickets reviennent aux sessions de dev — idéalement une session dédiée/spécialisée par ticket ou par type de fonctionnalité, pour ne pas faire exploser son propre contexte.
+- **Session de dev** : exécute un ticket précis. Lit `ARCHITECTURE.md` + le ticket, implémente, teste (régression locale + build), déploie, rapporte à la session PM. Reste concentrée sur son ticket.
+- Ce document (`PROJECT.md`) est mis à jour à chaque session significative : nouveau ticket, bug trouvé/corrigé, nouveau lien ou identifiant important — par la session PM en priorité.
+
+## Conventions de travail (rappel pour toute session, PM ou dev)
 
 - Jamais de modification qui dégrade le comportement de l'app locale (Electron/SQLite) — toujours tester en local avant de pousser
 - Toute nouvelle route `/api/*` doit respecter le piège Vercel n°2 (voir ARCHITECTURE.md) et vérifier le compte de fonctions avant ajout
 - Toujours vérifier/tester sur l'URL stable `bilanmedical-web.vercel.app`, jamais une URL de déploiement figée
-- Ce document (`PROJECT.md`) est mis à jour à chaque session significative : nouveau backlog, bug trouvé/corrigé, nouveau lien ou identifiant important
