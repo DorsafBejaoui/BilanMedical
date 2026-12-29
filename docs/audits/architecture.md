@@ -68,7 +68,7 @@ L'architecture est saine et adaptée à une application familiale : un seul code
 - **Alternative payante** : Supabase Pro supprime la pause et ajoute 7 jours de sauvegardes. Utile seulement si le site devient la référence quotidienne.
 - **Effort** : 30 min pour le premier export, une demi-journée pour le reste · **Risque** : faible. L'export contient des données médicales et doit être protégé.
 
-#### H4. Deux bases indépendantes, sans règle de priorité ✅ (constat) / décision à prendre
+#### H4. Deux bases indépendantes, sans règle de priorité ✅ (constat) / décision prise : le web
 
 Le pilote est choisi selon l'environnement (`server/src/db/index.js:10`) et rien ne relie les deux bases. Il peut même en exister **trois** : `npm run dev` utilise `data/bilanmedical.db`, alors que l'application installée utilise `%APPDATA%\Suivi Ma Santé\bilanmedical.db` (`electron/main.cjs:26`). ❓ L'usage réel sur le PC reste à confirmer.
 
@@ -83,6 +83,11 @@ Le pilote est choisi selon l'environnement (`server/src/db/index.js:10`) et rien
 - **Recommandation** : A si la famille utilise réellement le site, sinon B. Dans les deux cas, arrêter dès maintenant la double saisie. Avant de trancher, comparer le nombre de lignes et la date du dernier ajout par table, sans afficher de contenu médical.
 - **Attention** : les identifiants numériques des deux bases ont évolué séparément. Le même numéro peut désigner deux éléments différents ; ne jamais fusionner sur `id`.
 - **Effort** : décision immédiate, C demande environ 1 jour · **Risque** : moyen pour une fusion, donc sauvegarder avant.
+
+> **Décision de l'utilisatrice (après l'audit) : option A, le site web fait foi.**
+> - Les nouvelles saisies se font sur le site. L'application locale reste intacte et sert d'archive et d'outil OCR.
+> - Avant d'arrêter la saisie locale : exporter les deux bases, puis repérer ce qui n'existe que sur le PC et le reporter sur le site.
+> - H1, H2 et H3 deviennent d'autant plus prioritaires, puisque le site porte désormais les données de référence.
 
 ### Priorité moyenne
 
@@ -187,7 +192,7 @@ Pas de passage à Next.js, de microservices, de TypeScript généralisé, d'ORM,
 | 1 | Faire un export complet des **deux** bases, conservé hors du dépôt | H3 | 30 min | Aucun (lecture seule) |
 | 2 | Réparer les valeurs usuelles (`RETURNING *`, double décodage) | H1, M2 | 30 min | Corrige aussi les marqueurs en `%` |
 | 3 | Rattraper les erreurs et afficher un message clair | H2 | 1 à 2 h | Plus d'attente sans fin |
-| 4 | Choisir la base de référence et arrêter la double saisie | H4 | Décision | Aucun |
+| 4 | Base de référence choisie : **le site web**. Reporter les saisies présentes seulement sur le PC | H4 | Environ 1 jour | Aucun (lecture seule) |
 | 5 | Passer à une seule fonction Vercel, validée en préversion | M1 | 1 h | Aucun |
 
 Juste après : ajouter au dépôt les migrations manquantes (H3). Traiter séparément les points de sécurité transmis hors dépôt.
