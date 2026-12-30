@@ -32,14 +32,14 @@ Statuts : 📋 À faire · 🔄 En cours · ✅ Fait
 
 | # | Titre | Statut | Notes |
 |---|---|---|---|
-| 1 | Durcir l'authentification web | 📋 À faire | Priorité proposée : haute. Détails transmis à la session PM, à ne pas écrire ici (dépôt public) |
+| 1 | Durcir l'authentification web | 🔄 En cours | Branche `claude/ticket-1-authentification`. Détails transmis à la session de dev, à ne pas écrire ici (dépôt public) |
 | 2 | Router tout `/api/*` vers une seule fonction Vercel | ✅ Fait | `api/index.js` |
 | 3 | Vérifier les actions jamais testées | ✅ Fait par des tests | Créer, modifier, supprimer dans chaque module, import PDF et CSV : couverts par `npm run test:web`. Reste un essai par l'utilisatrice sur le site : importer un vrai PDF, enregistrer une valeur usuelle |
 | 4 | Harnais : consignes, tests, contrôles automatiques, publication par pull request | ✅ Fait | [L'usine](base/usine.md) |
 | 5 | Recharger une sauvegarde téléchargée | 📋 À faire | « Télécharger mes données » existe ; l'inverse n'existe pas, donc une restauration serait manuelle |
 | 6 | Version d'essai avec des données inventées | 📋 À faire, si besoin | Second projet Supabase gratuit rempli de données fictives. Utile pour essayer un écran avant publication |
 | 7 | Affichage : bouton « Se déconnecter » illisible, grands vides dans les formulaires | 📋 À faire | Détail ci-dessous |
-| 8 | Poser le verrou GitHub sur la branche de production | 📋 À faire par l'utilisatrice | [Marche à suivre](base/gestes/proteger-production.md), 2 minutes |
+| 8 | Poser le verrou GitHub sur la branche de production | ✅ Fait | Posé par l'utilisatrice le 30/12/2026. Règle « Production protégée » active : pull request et `ci` verte obligatoires. [Pour l'enlever](base/gestes/proteger-production.md) |
 
 ### Ticket #7 — Bouton « Se déconnecter » illisible et grands vides dans les formulaires
 - Pourquoi : le texte du bouton est foncé sur fond bleu foncé ; dans Mon profil, le bloc Sécurité (et toute la page sur téléphone) a de grands espaces vides entre les champs
@@ -51,7 +51,6 @@ Statuts : 📋 À faire · 🔄 En cours · ✅ Fait
 
 ### Idées identifiées mais non priorisées
 
-- Protection anti-brute-force sur le login (limiter les tentatives de mot de passe) — mentionné comme amélioration possible, pas demandé explicitement
 - Nettoyer la variable d'environnement `SITE_PASSWORD` (obsolète)
 - Script de migration automatisé bout-en-bout fiable (`export-import.mjs` ne fonctionne pas à cause de problèmes de connectivité réseau au pooler Supabase — voir ARCHITECTURE.md)
 
