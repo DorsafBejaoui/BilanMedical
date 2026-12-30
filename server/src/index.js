@@ -1,5 +1,4 @@
 import express from 'express';
-import cors from 'cors';
 import { apiNotFound, errorHandler } from './errors.js';
 import multer from 'multer';
 import pdfParse from 'pdf-parse/lib/pdf-parse.js';
@@ -39,7 +38,6 @@ const isProd = process.env.NODE_ENV === 'production';
 const isVercel = !!process.env.VERCEL;
 
 const app = express();
-if (!isProd) app.use(cors());   // CORS inutile en prod (même origine localhost)
 // Limite relevée : le texte extrait d'un PDF de rapport médical peut dépasser
 // la limite par défaut d'Express (100 Ko), ce qui ferait échouer silencieusement
 // l'enregistrement d'un rapport un peu long.
@@ -312,7 +310,8 @@ app.use(errorHandler);
 // Sur Vercel, ce module est importé par api/index.js (fonction serverless) qui gère lui-même l'écoute des requêtes : pas de app.listen().
 if (!isVercel) {
   const PORT = process.env.PORT || 3001;
-  app.listen(PORT, () => console.log(`API BilanMedical sur http://localhost:${PORT}`));
+  // 127.0.0.1 : l'app locale n'est joignable que depuis cet ordinateur.
+  app.listen(PORT, '127.0.0.1', () => console.log(`API BilanMedical sur http://localhost:${PORT}`));
 }
 
 export default app;

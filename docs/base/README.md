@@ -8,6 +8,7 @@ Point d'entrée unique. **Ouvrez seulement la fiche dont vous avez besoin.**
 |---|---|
 | Comprendre mon projet | [Comprendre](comprendre.md) |
 | Comprendre un mot | [Glossaire](glossaire.md) |
+| Savoir comment une idée devient une modification en ligne | [L'usine](usine.md) |
 | Lancer ou mettre à jour l'app sur mon PC | [App locale](gestes/app-locale.md) |
 | Sauvegarder ou retrouver mes données | [Sauvegarde](gestes/sauvegarde.md) |
 | Le site affiche une erreur après une période sans usage | [Réveiller Supabase](gestes/supabase-en-pause.md) |
@@ -21,6 +22,7 @@ Lisez d'abord [Pièges connus](technique/pieges.md) (court), puis uniquement ce 
 
 | Le ticket touche… | Lire |
 |---|---|
+| N'importe quoi : modèle de ticket, « terminé », compte rendu | [L'usine](usine.md) |
 | Un écran ou un module | [Modules](technique/modules.md) |
 | La base de données, un champ, une table | [Données](technique/donnees.md) |
 | L'import PDF/CSV, les marqueurs, les valeurs usuelles | [Extraction et valeurs usuelles](technique/extraction-pdf.md) |
@@ -42,4 +44,4 @@ Règles non négociables : le dépôt est **public** (ni secret, ni donnée méd
 
 Chaque information est écrite à **un seul** endroit ; ailleurs, on met un lien.
 
-**Fiabilité.** Fiches vérifiées dans le code le 29/12/2026 (version `27ab4be`). La mention « non vérifié » ou « déduit » signale ce qui n'a pas été contrôlé. Si le code contredit une fiche, le code a raison : corrigez la fiche.
+**Fiabilité.** Fiches vérifiées dans le code le 29/12/2026 (version `27ab4be`), et mises à jour le 30/12/2026 avec les corrections issues des audits. La mention « non vérifié » ou « déduit » signale ce qui n'a pas été contrôlé. Si le code contredit une fiche, le code a raison : corrigez la fiche.
