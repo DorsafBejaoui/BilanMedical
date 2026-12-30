@@ -9,7 +9,7 @@ L'utilisatrice n'est pas développeuse (elle débute en Python ; ici c'est du Ja
 - **Dépôt public** : ni secret, ni donnée médicale ou personnelle, ni détail de faille non corrigée, nulle part (code, tests, docs, commits, pull requests).
 - **Ne jamais lire les données de santé réelles** (Supabase, `data/`, exports). Pour essayer : données inventées, base jetable.
 - **Ne jamais dégrader l'app du PC** ni toucher aux données locales.
-- **`claude/epic-thompson-q8ujca` est la production** : tout ce qui y entre part en ligne. Travailler sur `claude/ticket-N-sujet`, puis pull request. GitHub exige la vérification `ci`.
+- **`claude/epic-thompson-q8ujca` est la production** : tout ce qui y entre part en ligne. Travailler sur `claude/ticket-N-sujet`, puis pull request, et vérification `ci` verte avant de fusionner. Jamais de push direct, même si GitHub l'accepte.
 - Publier (fusionner), changer le schéma en ligne ou un réglage Vercel, Supabase ou GitHub : seulement avec l'accord de l'utilisatrice.
 
 ## Commandes

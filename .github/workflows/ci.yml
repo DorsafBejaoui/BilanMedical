@@ -3,6 +3,8 @@
 name: ci
 on:
   pull_request:
+  push: # filet : contrôle aussi ce qui arriverait sans pull request
+    branches: [claude/epic-thompson-q8ujca]
   workflow_dispatch:
 permissions:
   contents: read

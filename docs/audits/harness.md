@@ -7,7 +7,7 @@ Le *harness*, c'est tout ce qui encadre le travail des sessions Claude et vérif
 > | Constats | Ce qui a été fait |
 > |---|---|
 > | C1, C9, C10 | `CLAUDE.md`, règles, hook de démarrage, garde avant commit, trois skills. `npm run install:all` répare aussi l'installation sur un PC |
-> | C2, C13 | Pull request et vérification `ci` obligatoires sur la branche de production |
+> | C2, C13 | Publication par pull request avec vérification `ci`. **Reste à faire** : le verrou GitHub, réservé à la propriétaire du dépôt ([marche à suivre](../base/gestes/proteger-production.md)) |
 > | C3, C5 | Tests dans `test/`, joués sur SQLite et sur Postgres. Onze anciens bugs réintroduits exprès : tous détectés |
 > | C4 | Secrets Vercel réservés à la production, valeurs factices pour les versions d'essai |
 > | C6 | `migration/schema.sql` complété ; un test compare les deux bases |

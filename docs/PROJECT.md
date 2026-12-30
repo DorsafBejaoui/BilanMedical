@@ -7,7 +7,7 @@ Document vivant, à tenir à jour par la session PM et par chaque session de dé
 | | |
 |---|---|
 | Dépôt GitHub | https://github.com/DorsafBejaoui/BilanMedical |
-| Branche de production | `claude/epic-thompson-q8ujca` (modifiable seulement par pull request) |
+| Branche de production | `claude/epic-thompson-q8ujca` (toujours par pull request) |
 | Application web (URL stable) | https://bilanmedical-web.vercel.app |
 | Mot de passe d'accès au site | Géré depuis Mon profil → 🔒 Sécurité (plus un mot de passe fixe depuis la mise en place de l'auth — voir `docs/ARCHITECTURE.md`) |
 | Projet Vercel | `bilanmedical-web` — project_id `prj_Nh807LIDr50qdfDzJXkyHnjU70dO`, team_id `team_JzKas0qCey5trlC61YpuAePP` |
@@ -39,6 +39,7 @@ Statuts : 📋 À faire · 🔄 En cours · ✅ Fait
 | 5 | Recharger une sauvegarde téléchargée | 📋 À faire | « Télécharger mes données » existe ; l'inverse n'existe pas, donc une restauration serait manuelle |
 | 6 | Version d'essai avec des données inventées | 📋 À faire, si besoin | Second projet Supabase gratuit rempli de données fictives. Utile pour essayer un écran avant publication |
 | 7 | Affichage : bouton « Se déconnecter » illisible, grands vides dans les formulaires | 📋 À faire | Détail ci-dessous |
+| 8 | Poser le verrou GitHub sur la branche de production | 📋 À faire par l'utilisatrice | [Marche à suivre](base/gestes/proteger-production.md), 2 minutes |
 
 ### Ticket #7 — Bouton « Se déconnecter » illisible et grands vides dans les formulaires
 - Pourquoi : le texte du bouton est foncé sur fond bleu foncé ; dans Mon profil, le bloc Sécurité (et toute la page sur téléphone) a de grands espaces vides entre les champs

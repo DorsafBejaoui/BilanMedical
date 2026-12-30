@@ -30,7 +30,7 @@ Un ticket = une session = une branche. Deux sessions ne modifient jamais les mê
 | Étapes guidées | `.claude/skills/` | `/lancer-ticket` et `/cloturer-ticket` (PM), `/verifier` (dev) |
 | Tests | `test/` | `npm test` : app du PC. `npm run test:web` : site. Toujours sur une base jetable |
 | Garde avant commit | `.githooks/pre-commit` | Refuse un fichier de données ou un mot de passe |
-| Contrôle avant publication | [`ci.yml`](../../.github/workflows/ci.yml) | Obligatoire : GitHub refuse la publication sans lui |
+| Contrôle avant publication | [`ci.yml`](../../.github/workflows/ci.yml) | Rien n'est publié sans lui. GitHub ne l'impose qu'une fois le [verrou](gestes/proteger-production.md) posé |
 | Contrôle après publication | [`apres-mise-en-ligne.yml`](../../.github/workflows/apres-mise-en-ligne.yml) | Attend Vercel, puis vérifie que le site répond et que rien ne sort sans mot de passe |
 
 **Modèle.** Sonnet pour un ticket bien défini ; Opus pour la sécurité, le schéma de base, Vercel, ou un bug qui a résisté à deux essais. Une nouvelle session par ticket : la mémoire du projet est dans ces documents, pas dans les conversations.

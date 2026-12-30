@@ -21,7 +21,7 @@ Le `postinstall` de la racine compile `better-sqlite3` pour **Electron**, alors 
 
 ## Mise en ligne
 
-- Tout ce qui entre dans `claude/epic-thompson-q8ujca` **part en production**, même de la documentation : grouper les petites mises à jour. GitHub n'accepte qu'une pull request avec `ci` verte.
+- Tout ce qui entre dans `claude/epic-thompson-q8ujca` **part en production**, même de la documentation : grouper les petites mises à jour. Toujours par pull request avec `ci` verte ; GitHub ne refuse un push direct que si le [verrou](../gestes/proteger-production.md) est posé.
 - Les versions d'essai (Preview) n'ont **pas de base de données** : elles prouvent que le site se construit et démarre, pas que les écrans marchent. Pour ça : `npm run test:web`.
 - Variable d'environnement modifiée : il faut **redéployer**.
 - Tester uniquement sur https://bilanmedical-web.vercel.app.

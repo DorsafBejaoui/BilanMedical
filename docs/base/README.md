@@ -15,6 +15,7 @@ Point d'entrée unique. **Ouvrez seulement la fiche dont vous avez besoin.**
 | Changer ou retrouver le mot de passe du site | [Mot de passe](gestes/mot-de-passe.md) |
 | Savoir si une modification est bien en ligne | [Vérifier un déploiement](gestes/verifier-deploiement.md) |
 | Annuler une modification qui pose problème | [Revenir en arrière](gestes/revenir-en-arriere.md) |
+| Empêcher toute mise en ligne sans contrôle (une fois) | [Verrouiller la mise en ligne](gestes/proteger-production.md) |
 
 ## Pour les sessions Claude
 
