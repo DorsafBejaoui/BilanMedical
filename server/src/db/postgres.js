@@ -31,7 +31,7 @@ async function all(sql, params = []) {
 async function run(sql, params = []) {
   const isInsert = /^\s*INSERT\b/i.test(sql);
   const hasReturning = /\bRETURNING\b/i.test(sql);
-  const finalSql = isInsert && !hasReturning ? `${sql} RETURNING id` : sql;
+  const finalSql = isInsert && !hasReturning ? `${sql} RETURNING *` : sql;
   const rows = await client.unsafe(toPgSql(finalSql), params);
   return {
     lastInsertRowid: isInsert && rows[0] ? rows[0].id : undefined,
@@ -48,7 +48,7 @@ async function transaction(fn) {
       run: async (sql, params = []) => {
         const isInsert = /^\s*INSERT\b/i.test(sql);
         const hasReturning = /\bRETURNING\b/i.test(sql);
-        const finalSql = isInsert && !hasReturning ? `${sql} RETURNING id` : sql;
+        const finalSql = isInsert && !hasReturning ? `${sql} RETURNING *` : sql;
         const rows = await txClient.unsafe(toPgSql(finalSql), params);
         return {
           lastInsertRowid: isInsert && rows[0] ? rows[0].id : undefined,

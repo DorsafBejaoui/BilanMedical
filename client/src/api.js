@@ -11,6 +11,19 @@ export function setCurrentProfileId(id) {
   else localStorage.setItem(PROFILE_KEY, String(id));
 }
 
+// Émis quand la session du site a expiré : App.jsx revient à la connexion.
+export const SESSION_EXPIRED = 'bms:session-expired';
+
+// Vercel refuse les envois de plus de 4,5 Mo ; l'app locale n'a pas cette limite.
+const WEB_MAX_UPLOAD = 4.3 * 1024 * 1024;
+let isWeb = false;
+
+async function fail(res, path) {
+  const msg = await res.json().catch(() => ({}));
+  if (res.status === 401 && !path.startsWith('/auth')) window.dispatchEvent(new Event(SESSION_EXPIRED));
+  throw new Error(msg.error || (res.status === 413 ? 'Fichier trop volumineux' : `Erreur ${res.status}`));
+}
+
 async function request(path, options = {}) {
   const headers = { 'Content-Type': 'application/json' };
   const profileId = getCurrentProfileId();
@@ -21,10 +34,7 @@ async function request(path, options = {}) {
     ...options,
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
-  if (!res.ok) {
-    const msg = await res.json().catch(() => ({}));
-    throw new Error(msg.error || `Erreur ${res.status}`);
-  }
+  if (!res.ok) await fail(res, path);
   if (res.status === 204) return null;
   return res.json();
 }
@@ -32,19 +42,34 @@ async function request(path, options = {}) {
 // Variante pour les requêtes multipart (FormData) : même en-tête de profil,
 // sans Content-Type (laissé au navigateur pour la boundary).
 async function uploadRequest(path, formData) {
+  if (isWeb && formData.get('file')?.size > WEB_MAX_UPLOAD) {
+    throw new Error("Fichier trop volumineux pour le site (4 Mo maximum). Importez-le depuis l'application de votre PC.");
+  }
   const headers = {};
   const profileId = getCurrentProfileId();
   if (profileId) headers['X-Profile-Id'] = String(profileId);
   const res = await fetch(`/api${path}`, { method: 'POST', headers, body: formData });
-  if (!res.ok) {
-    const msg = await res.json().catch(() => ({}));
-    throw new Error(msg.error || `Erreur ${res.status}`);
-  }
+  if (!res.ok) await fail(res, path);
   return res.json();
 }
 
 export const api = {
-  health: () => request('/health'),
+  health: async () => {
+    const h = await request('/health');
+    isWeb = !!h.authRequired;
+    return h;
+  },
+  // Télécharge une sauvegarde de toutes les données (tous les profils).
+  downloadBackup: async () => {
+    const res = await fetch('/api/export');
+    if (!res.ok) await fail(res, '/export');
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `suivi-ma-sante-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  },
   auth: {
     status: () => request('/auth'),
     login: (password) => request('/auth', { method: 'POST', body: { action: 'login', password } }),

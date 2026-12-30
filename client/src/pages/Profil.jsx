@@ -191,6 +191,37 @@ function SecuritySection() {
   );
 }
 
+function BackupSection() {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+
+  const download = async () => {
+    setErr(null);
+    setBusy(true);
+    try {
+      await api.downloadBackup();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <fieldset className="fieldset">
+      <legend>💾 Sauvegarde</legend>
+      <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
+        Télécharge un fichier avec les données de tous les profils. À faire une fois par mois.
+        Ce fichier contient des données médicales : gardez-le dans un endroit privé, ne l'envoyez pas par email.
+      </p>
+      {err && <p className="error">{err}</p>}
+      <button type="button" className="btn" onClick={download} disabled={busy}>
+        {busy ? 'Préparation…' : 'Télécharger mes données'}
+      </button>
+    </fieldset>
+  );
+}
+
 export default function Profil({ onProfileUpdated, authRequired }) {
   const [form, setForm] = useState(empty);
   const [saved, setSaved] = useState(false);
@@ -318,6 +349,10 @@ export default function Profil({ onProfileUpdated, authRequired }) {
           <button type="submit" className="btn">Enregistrer le profil</button>
         </div>
       </form>
+
+      <div className="panel" style={{ maxWidth: 640, marginTop: 16 }}>
+        <BackupSection />
+      </div>
 
       {authRequired && (
         <div className="panel" style={{ maxWidth: 640, marginTop: 16 }}>
