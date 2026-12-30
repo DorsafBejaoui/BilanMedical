@@ -30,7 +30,7 @@ Application de suivi médical personnel/familial, avec **deux déploiements à p
 ## Démarrage en local (développement)
 
 ```bash
-npm run install:all   # installe les dépendances racine + client
+npm run install:all   # installe les dépendances racine + client + serveur
 npm run dev            # lance client (Vite, port 5173) + serveur (port 3001) en parallèle
 ```
 Base SQLite créée automatiquement dans `data/bilanmedical.db` (ignoré par git). Pour un test isolé avec une base jetable, définir `DB_PATH=/chemin/vers/test.db` avant de lancer le serveur seul (`cd server && node src/index.js`).
@@ -57,52 +57,23 @@ Base SQLite créée automatiquement dans `data/bilanmedical.db` (ignoré par git
 
 ## ⚠️ Pièges Vercel découverts (lire avant de toucher à `api/`)
 
-### 1. Limite de 12 fonctions serverless (plan Hobby)
+### 1. Une seule fonction pour toute l'API
 
-Le plan gratuit Vercel refuse un déploiement avec plus de 12 fichiers sous `api/` (chaque fichier = une fonction). **Avant d'ajouter un nouveau fichier dans `api/`, vérifier le compte actuel** :
-```bash
-find api -name "*.js" | wc -l
-```
-Si on approche la limite, regrouper des routes sœurs dans un même fichier (voir piège n°2) plutôt que d'en créer un nouveau.
+`api/index.js` réexporte l'application Express, et la **première** règle de `vercel.json` lui envoie tout `/api/*` (l'adresse d'origine est conservée). **Pour une nouvelle route : la déclarer dans `server/src/`, sans rien ajouter dans `api/`.**
 
-### 2. Le catch-all dynamique `[...path].js` ne fonctionne QUE pour les chemins à 1 segment
+### 2. Pourquoi pas un catch-all `[...path].js`
 
-C'est le piège le plus coûteux de ce projet (plusieurs heures de diagnostic). Un fichier catch-all Vercel comme `api/[...path].js` ou `api/blood/[...path].js` **capture correctement un tableau de longueur 1** (ex. `/api/appointments` → `["appointments"]`) mais **échoue silencieusement** (404 `NOT_FOUND` généré par Vercel lui-même, la fonction n'est jamais invoquée) dès que le tableau capturé a une longueur ≥ 2, **et aussi pour une longueur 0** (catch-all optionnel `[[...path]].js` sur son cas "zéro segment").
+Hors Next.js, Vercel traduit `api/[...path].js` en « **un seul** segment » : `/api/blood/catalog` donnait un 404 généré par Vercel, sans que la fonction soit appelée. L'ancienne solution (un fichier par forme de route) avait atteint la limite de 12 fonctions du plan gratuit.
 
-**Conséquence pratique** : chaque route a son propre fichier Vercel, positionné pour que la capture dynamique à cet endroit précis ne dépasse jamais 1 segment :
-- Chemin purement littéral (peu importe sa profondeur, ex. `/api/blood/references/import`) → **toujours sûr**, aucune capture
-- Chemin avec un seul paramètre dynamique terminal (ex. `/api/appointments/:id`) → fichier `api/appointments/[id].js` (bracket simple, capture scalaire, pas un tableau)
-- Groupe de routes sœurs à un seul segment dynamique possible à cette position (ex. `/api/blood/references/:marker` et `/api/blood/references/import`) → catch-all optionnel `api/blood/references/[[...rest]].js`, **à condition que la capture reste à 0 ou 1 segment à chaque appel**
+### 3. Région
 
-Ne jamais créer un fichier catch-all censé absorber 2+ segments ou tout un sous-arbre de routes — il ne sera jamais déclenché par Vercel.
-
-### 3. Structure actuelle de `api/` (11 fichiers + fallback)
-
-```
-api/[...path].js                        — fallback : tous les chemins /api/X à 1 segment
-                                           (appointments, measurements, profiles, summaries,
-                                           medications, radiology, stats, profile, synthesis,
-                                           health, auth — listes/actions racine)
-api/profiles/[id].js                    — édition/suppression d'un profil familial
-api/appointments/[id].js
-api/measurements/[id].js
-api/measurements/series/[type].js       — données du graphique tableau de bord
-api/medications/[id].js
-api/summaries/[id].js
-api/blood/[[...rest]].js                — catalog, tests (liste), summary, references (liste), import
-api/blood/tests/[id].js                 — édition/suppression d'un bilan sanguin
-api/blood/references/[[...rest]].js     — :marker (édition/suppression) + import (CSV)
-api/profile/activities.js               — liste/ajout/suppression (suppression via ?id=, PAS /:id)
-api/radiology/[[...rest]].js            — :id (édition/suppression) + import (PDF)
-```
-
-Si une nouvelle route à 2+ segments dynamiques est nécessaire et qu'on est déjà à 11-12 fichiers, **privilégier un paramètre de requête (`?id=...`) plutôt qu'un segment d'URL** pour rester sur un chemin littéral géré par le fallback racine — c'est ce qui a été fait pour `/api/profile/activities` (suppression via `DELETE /api/profile/activities?id=5`).
+Les fonctions tournent à Paris (`regions: ["cdg1"]`), à côté de la base Supabase (`eu-west-3`). Chaque requête SQL est un aller-retour : éviter les requêtes dans une boucle.
 
 ### 4. Autres notes Vercel
 
-- `middleware.js` (Vercel Routing Middleware) a été **supprimé** — l'authentification Basic Auth qu'il gérait a été remplacée par le système de login applicatif (voir section Authentification). Il comptait dans le quota des 12 fonctions ; sa suppression a permis de réintroduire `profiles/[id].js`.
-- `vercel.json` → `rewrites` : liste explicite des routes SPA React (`/synthese`, `/bilans-sanguins`, etc.) plutôt qu'une regex générique — ne semble pas être la cause du piège n°2 (testé), mais plus sûr et plus lisible.
-- `excludeFiles` dans `functions.api/**` exclut les dépendances OCR (tesseract.js, better-sqlite3, pdfjs-dist...) du bundle serverless — ces packages sont dans `optionalDependencies` côté `package.json` racine car ils ne compilent pas sur l'image de build Vercel (node-gyp / Python `distutils`).
+- `middleware.js` (Vercel Routing Middleware) a été **supprimé** — l'authentification Basic Auth qu'il gérait a été remplacée par le système de login applicatif (voir section Authentification).
+- `vercel.json` → `rewrites` : liste explicite des routes SPA React (`/synthese`, `/bilans-sanguins`, etc.) plutôt qu'une regex générique.
+- `excludeFiles` dans `functions` exclut les dépendances OCR (tesseract.js, better-sqlite3, pdfjs-dist...) du bundle serverless — ces packages sont dans `optionalDependencies` côté `package.json` racine car ils ne compilent pas sur l'image de build Vercel (node-gyp / Python `distutils`).
 - Le projet Supabase se **met en pause automatiquement après inactivité** (plan gratuit). Si une erreur de connexion DB apparaît après une période sans usage, vérifier le statut du projet (`status: INACTIVE`) et le relancer (`restore_project` côté MCP, ou bouton "Restore" dans le tableau de bord Supabase) — ça prend 1-2 min.
 
 ## Authentification web
@@ -111,7 +82,7 @@ Système de compte familial unique (pas de comptes individuels), actif uniquemen
 
 - Mot de passe haché (bcrypt) stocké dans la table Supabase `site_auth` (une seule ligne)
 - Session via cookie `httpOnly` signé HMAC-SHA256 (clé `AUTH_SECRET`), valable 30 jours
-- `server/src/auth.js` : toutes les actions passent par `POST /api/auth` avec un champ `action` (`login`, `logout`, `change-password`, `set-reset-email`, `forgot-password`, `reset-password`) — volontairement regroupées sur un seul chemin littéral pour ne pas consommer de fonctions Vercel supplémentaires
+- `server/src/auth.js` : toutes les actions passent par `POST /api/auth` avec un champ `action` (`login`, `logout`, `change-password`, `set-reset-email`, `forgot-password`, `reset-password`) — regroupées sur un seul chemin
 - Réinitialisation par email : lien à usage unique (30 min) envoyé via Resend (`RESEND_API_KEY`). Le compte Resend gratuit sans domaine vérifié **ne peut envoyer qu'à l'adresse utilisée pour créer le compte Resend** — l'email de récupération enregistré par l'utilisatrice doit être cette même adresse.
 - Table `site_auth` existe aussi dans le schéma SQLite local (pour que le code partagé ne plante pas si jamais appelé), mais n'est **jamais utilisée en local** — aucun login n'y est requis (`isVercel` gate dans `server/src/index.js`)
 - Middleware `requireSession` protège tout `/api/*` sauf `/api/auth` et `/api/health`, uniquement si `isVercel`
@@ -129,13 +100,19 @@ Pas de script automatisé bout-en-bout fiable à ce jour : la connexion directe 
 
 ## Tests avant toute mise en production
 
-Avant de pousser une modification touchant `server/src/*.js` ou `client/src/*` :
+```bash
+npm test               # configuration de l'app du PC : SQLite, sans connexion
+npm run test:web       # configuration du site : Postgres jetable, session obligatoire
+npm run build:client
+```
 
-1. **Régression locale** : démarrer le serveur local (`cd server && node src/index.js`, sans `DATABASE_URL` ni `VERCEL`) et vérifier au `curl` les endpoints touchés
-2. **Build client** : `cd client && npm run build` — doit réussir sans erreur
-3. **Vérification visuelle** si changement CSS/layout (Playwright disponible, voir pratique utilisée dans cette conversation : rendu du CSS buildé dans une page HTML minimale, capture d'écran)
-4. Pousser sur `claude/epic-thompson-q8ujca`, laisser le déploiement automatique Vercel se déclencher, vérifier `READY` sans erreur (`mcp__Vercel__get_deployment`, `mcp__Vercel__get_runtime_errors`)
-5. Demander une vérification manuelle à l'utilisatrice sur l'URL stable (`bilanmedical-web.vercel.app`, jamais une URL de déploiement spécifique type `bilanmedical-xxxxx-dorsafbejaoui.vercel.app` — ces URLs sont figées et ne reflètent pas les mises à jour suivantes)
+- `test/aide/serveur.js` démarre la vraie application sur une base jetable. Il ignore `DATABASE_URL` et refuse toute base qui n'est pas sur la machine.
+- `scripts/tests-web.sh` utilise le Postgres installé dans les sessions cloud et chez GitHub.
+- Ces commandes sont rejouées par `.github/workflows/ci.yml` sur chaque pull request, y compris avec la version de Node de Vercel.
+- `scripts/verifier-site.mjs` contrôle le site en ligne après chaque publication, sans se connecter. Depuis une session cloud, le réseau peut refuser l'adresse du site : lire alors le résultat sur GitHub (`apres-mise-en-ligne`).
+- Ce que les tests ne voient pas : l'apparence des écrans, l'OCR, le schéma réel de Supabase.
+
+Le déroulé complet d'un ticket est dans [l'usine](base/usine.md).
 
 ## Historique des pièges/bugs significatifs
 

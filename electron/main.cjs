@@ -41,7 +41,7 @@ function waitForServer(timeoutMs = 20000) {
 
   return new Promise((resolve, reject) => {
     function attempt() {
-      const req = http.get(`http://localhost:${API_PORT}/api/health`, (res) => {
+      const req = http.get(`http://127.0.0.1:${API_PORT}/api/health`, (res) => {
         resolve();
       });
       req.on('error', () => {

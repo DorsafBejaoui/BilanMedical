@@ -1,7 +1,6 @@
 import express from 'express';
-import cors from 'cors';
+import { apiNotFound, errorHandler } from './errors.js';
 import multer from 'multer';
-import pdfParse from 'pdf-parse/lib/pdf-parse.js';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { existsSync } from 'fs';
@@ -12,6 +11,8 @@ import profilesRouter from './profiles.js';
 import { buildSynthesis } from './synthesis.js';
 import { buildContext } from './context.js';
 import { annotateReport, annotateReports } from './reportSummary.js';
+import { exportData } from './exportData.js';
+import { readPdfText } from './pdfText.js';
 import authRouter, { requireSession } from './auth.js';
 
 // En dessous de ce nombre de caractères utiles, un PDF est considéré comme un
@@ -37,7 +38,6 @@ const isProd = process.env.NODE_ENV === 'production';
 const isVercel = !!process.env.VERCEL;
 
 const app = express();
-if (!isProd) app.use(cors());   // CORS inutile en prod (même origine localhost)
 // Limite relevée : le texte extrait d'un PDF de rapport médical peut dépasser
 // la limite par défaut d'Express (100 Ko), ce qui ferait échouer silencieusement
 // l'enregistrement d'un rapport un peu long.
@@ -59,6 +59,9 @@ if (isVercel) {
 // Gestion des profils (liste, création, suppression) — pas de profil requis,
 // c'est elle qui permet justement d'en choisir un.
 app.use('/api/profiles', profilesRouter);
+
+// Sauvegarde complète (tous les profils) : sur le web, session déjà exigée ci-dessus.
+app.get('/api/export', exportData);
 
 // Pour le reste des routes /api, un profil actif est requis (en-tête
 // X-Profile-Id), afin que chaque membre du foyer ait son propre suivi.
@@ -98,7 +101,8 @@ app.use('/api/blood', bloodRouter);
 
 // Statistiques pour le tableau de bord (du profil courant)
 app.get('/api/stats', async (req, res) => {
-  const count = async (t) => (await db.get(`SELECT COUNT(*) AS n FROM ${t} WHERE profile_id = ?`, [req.profileId])).n;
+  // Number() : Postgres renvoie les COUNT sous forme de texte.
+  const count = async (t) => Number((await db.get(`SELECT COUNT(*) AS n FROM ${t} WHERE profile_id = ?`, [req.profileId])).n);
   // "now" calculée côté application (et non via une fonction SQL) pour rester
   // portable entre SQLite (local) et Postgres (web) ; même format que starts_at.
   const nextAppointment = await db.get(
@@ -244,8 +248,7 @@ app.post('/api/radiology/import', radioUpload.single('file'), async (req, res) =
 
   let text = '';
   try {
-    const parsed = await pdfParse(req.file.buffer);
-    text = (parsed.text || '').trim();
+    text = await readPdfText(req.file.buffer);
   } catch {
     // Structure PDF non conforme pour pdf-parse : on retente via l'OCR ci-dessous
     // (le rendu image + Tesseract est plus tolérant que l'extraction de texte natif).
@@ -281,6 +284,9 @@ app.post('/api/radiology/import', radioUpload.single('file'), async (req, res) =
   res.json({ pdf_text: text, filename: req.file.originalname, ocr, ocrInfo });
 });
 
+// Toute adresse /api inconnue répond en JSON (sinon l'écran attendrait).
+app.use('/api', apiNotFound);
+
 // En production Electron (jamais sur Vercel, qui sert lui-même le build
 // client via outputDirectory), servir les fichiers statiques du client React.
 // client/dist/ se trouve deux niveaux au-dessus de server/src/
@@ -297,11 +303,14 @@ if (isProd && !isVercel) {
   }
 }
 
-// Sur Vercel, ce module est importé par api/[...path].js (fonction
-// serverless) qui gère lui-même l'écoute des requêtes : pas de app.listen().
+// Toujours en dernier : rattrape les erreurs de toutes les routes.
+app.use(errorHandler);
+
+// Sur Vercel, ce module est importé par api/index.js (fonction serverless) qui gère lui-même l'écoute des requêtes : pas de app.listen().
 if (!isVercel) {
   const PORT = process.env.PORT || 3001;
-  app.listen(PORT, () => console.log(`API BilanMedical sur http://localhost:${PORT}`));
+  // 127.0.0.1 : l'app locale n'est joignable que depuis cet ordinateur.
+  app.listen(PORT, '127.0.0.1', () => console.log(`API BilanMedical sur http://localhost:${PORT}`));
 }
 
 export default app;
