@@ -81,10 +81,22 @@ Les fonctions tournent à Paris (`regions: ["cdg1"]`), à côté de la base Supa
 Système de compte familial unique (pas de comptes individuels), actif uniquement quand `isVercel` (web) :
 
 - Mot de passe haché (bcrypt) stocké dans la table Supabase `site_auth` (une seule ligne)
-- Session via cookie `httpOnly` signé HMAC-SHA256 (clé `AUTH_SECRET`), valable 30 jours
+- Session via cookie `httpOnly` signé HMAC-SHA256 (clé `AUTH_SECRET`), valable 30 jours. Il contient la version de session (`site_auth.session_version`), comparée à la base à chaque requête : changer ou réinitialiser le mot de passe l'augmente et déconnecte tous les autres appareils. Si la base ne répond pas, l'accès est refusé
+- Tentatives limitées (`server/src/limits.js`), avec une réponse 429 qui dit quand réessayer :
+
+  | | Par adresse IP | Par appareil connu | Total des appareils inconnus |
+  |---|---|---|---|
+  | Mot de passe (connexion et changement) | 10 par 15 min | 10 par 15 min | 50 par 15 min |
+  | Demande d'email de réinitialisation | 3 par heure | 3 par heure | 4 par heure |
+
+  - Un « appareil connu » s'est déjà connecté une fois : le cookie signé `bms_device` (1 an) le prouve, sans donner aucun accès. Il échappe au total, pour que des essais venus d'inconnus ne bloquent pas la famille. Compromis : pendant une telle attaque, un appareil **neuf** doit attendre la fin de la période, ou utiliser un lien de réinitialisation
+  - Un essai réussi est rendu ; un essai refusé ne prolonge pas l'attente
+  - Compteurs dans la table `auth_limits` (la mémoire d'une fonction Vercel n'est ni partagée ni durable), en une seule requête SQL par compteur. Adresses IP gardées sous forme d'empreinte ; lignes périmées effacées au fil de l'eau
+  - Adresse lue uniquement dans `x-vercel-forwarded-for`, écrit par Vercel ([documentation](https://vercel.com/docs/headers/request-headers)). Un réseau IPv6 /64 compte pour une adresse
+  - Débloquer tout de suite : `delete from auth_limits;` dans Supabase, sans conséquence
 - `server/src/auth.js` : toutes les actions passent par `POST /api/auth` avec un champ `action` (`login`, `logout`, `change-password`, `set-reset-email`, `forgot-password`, `reset-password`) — regroupées sur un seul chemin
-- Réinitialisation par email : lien à usage unique (30 min) envoyé via Resend (`RESEND_API_KEY`). Le compte Resend gratuit sans domaine vérifié **ne peut envoyer qu'à l'adresse utilisée pour créer le compte Resend** — l'email de récupération enregistré par l'utilisatrice doit être cette même adresse.
-- Table `site_auth` existe aussi dans le schéma SQLite local (pour que le code partagé ne plante pas si jamais appelé), mais n'est **jamais utilisée en local** — aucun login n'y est requis (`isVercel` gate dans `server/src/index.js`)
+- Réinitialisation par email : lien à usage unique (30 min) envoyé via Resend (`RESEND_API_KEY`) ; seule son empreinte SHA-256 est en base. La réponse et sa durée (1,5 s) sont les mêmes qu'un email soit enregistré ou non. Le compte Resend gratuit sans domaine vérifié **ne peut envoyer qu'à l'adresse utilisée pour créer le compte Resend** — l'email de récupération enregistré par l'utilisatrice doit être cette même adresse.
+- Les tables `site_auth` et `auth_limits` existent aussi dans le schéma SQLite local (pour que le code partagé ne plante pas si jamais appelé), mais ne sont **jamais utilisées en local** — aucun login n'y est requis (`isVercel` gate dans `server/src/index.js`)
 - Middleware `requireSession` protège tout `/api/*` sauf `/api/auth` et `/api/health`, uniquement si `isVercel`
 
 ## Migration des données locales → Supabase

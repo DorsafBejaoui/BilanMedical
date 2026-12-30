@@ -254,9 +254,19 @@ raw.exec(`
     reset_email         TEXT,
     reset_token         TEXT,
     reset_token_expires TEXT,
-    updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at          TEXT NOT NULL DEFAULT (datetime('now')),
+    session_version     INTEGER NOT NULL DEFAULT 1  -- augmente à chaque changement de mot de passe
+  );
+
+  -- Compteurs de tentatives du site (voir server/src/limits.js), eux aussi
+  -- inutilisés en local.
+  CREATE TABLE IF NOT EXISTS auth_limits (
+    key      TEXT PRIMARY KEY,
+    hits     INTEGER NOT NULL,
+    reset_at INTEGER NOT NULL               -- fin de la période (millisecondes)
   );
 `);
+try { raw.exec('ALTER TABLE site_auth ADD COLUMN session_version INTEGER NOT NULL DEFAULT 1'); } catch { /* déjà existante */ }
 if (mrExists && !mrHasProfileId) {
   const firstProfileId = raw.prepare('SELECT id FROM profiles ORDER BY id ASC LIMIT 1').get()?.id;
   if (firstProfileId) {

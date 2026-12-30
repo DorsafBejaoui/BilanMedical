@@ -131,7 +131,7 @@ function SecuritySection() {
     if (next !== confirm) return setPwdErr('Les deux mots de passe ne correspondent pas');
     try {
       await api.auth.changePassword(current, next);
-      setPwdMsg('Mot de passe mis à jour.');
+      setPwdMsg('Mot de passe mis à jour. Les autres appareils devront se reconnecter.');
       setCurrent(''); setNext(''); setConfirm('');
     } catch (err) {
       setPwdErr(err.message);

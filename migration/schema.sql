@@ -152,7 +152,16 @@ CREATE TABLE site_auth (
   reset_email         TEXT,
   reset_token         TEXT,
   reset_token_expires TIMESTAMPTZ,
-  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  session_version     INTEGER NOT NULL DEFAULT 1
+);
+
+-- Compteurs de tentatives (connexion, mot de passe oublié). Une ligne périmée
+-- est effacée par le serveur ; vider cette table est sans conséquence.
+CREATE TABLE auth_limits (
+  key      TEXT PRIMARY KEY,
+  hits     INTEGER NOT NULL,
+  reset_at BIGINT NOT NULL
 );
 
 -- Protection par ligne (RLS) sur TOUTES les tables, sans aucune règle : seul le
@@ -170,3 +179,4 @@ ALTER TABLE profile_activities ENABLE ROW LEVEL SECURITY;
 ALTER TABLE medications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE marker_references ENABLE ROW LEVEL SECURITY;
 ALTER TABLE site_auth ENABLE ROW LEVEL SECURITY;
+ALTER TABLE auth_limits ENABLE ROW LEVEL SECURITY;
