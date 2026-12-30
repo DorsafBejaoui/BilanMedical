@@ -16,6 +16,9 @@ const router = Router();
 const SESSION_COOKIE = 'bms_session';
 const SESSION_DAYS = 30;
 const RESET_TOKEN_MINUTES = 30;
+// Adresse du site mise dans les emails. Elle est fixée côté serveur et ne doit
+// jamais être déduite de la requête reçue (en-têtes Origin, Host…).
+const APP_URL = process.env.APP_URL || 'https://bilanmedical-web.vercel.app';
 
 function getSecret() {
   const secret = process.env.AUTH_SECRET;
@@ -140,8 +143,7 @@ router.post('/', async (req, res) => {
       const token = crypto.randomBytes(32).toString('hex');
       const expires = new Date(Date.now() + RESET_TOKEN_MINUTES * 60 * 1000).toISOString();
       await db.run('UPDATE site_auth SET reset_token = ?, reset_token_expires = ? WHERE id = ?', [token, expires, row.id]);
-      const origin = req.headers.origin || `https://${req.headers.host}`;
-      const resetUrl = `${origin}/reinitialiser-mot-de-passe?token=${token}`;
+      const resetUrl = `${APP_URL}/reinitialiser-mot-de-passe?token=${token}`;
       try {
         const resend = new Resend(process.env.RESEND_API_KEY);
         await resend.emails.send({
