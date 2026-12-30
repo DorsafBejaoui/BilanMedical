@@ -18,7 +18,7 @@
 - **Profils** (`ProfileSelect.jsx`, `profiles.js`) : le profil choisi est mémorisé dans le navigateur et envoyé dans l'en-tête `X-Profile-Id`, exigé par presque toutes les routes `/api/*`. Supprimer un profil efface en cascade toutes ses données ; le dernier ne peut pas être supprimé.
 - **Tableau de bord** : cinq compteurs, marqueurs hors plage avec conseil, prochain rendez-vous « à venir », dernier rapport médical. **Aucun graphique.**
 - **Bilans sanguins** : trois vues (résumé par thème avec courbes et impression PDF, rapports, valeurs usuelles).
-- **Rapports Médicaux** : le résumé et les « messages clés » sont recalculés à chaque affichage, jamais enregistrés. Import PDF jusqu'à 20 Mo en local (sur Vercel, la limite de la plateforme, environ 4,5 Mo par envoi, s'applique d'abord ; non testé).
+- **Rapports Médicaux** : le résumé et les « messages clés » sont recalculés à chaque affichage, jamais enregistrés. Import PDF jusqu'à 20 Mo en local (sur le site, 4 Mo : l'écran refuse au-delà et renvoie vers l'app du PC).
 - **Médicaments** : la date de fin est calculée à l'écran (début + durée), puis enregistrée.
 - **Rendez-vous** : le statut ne change pas tout seul une fois la date passée.
 - **Sécurité** (web seulement) : voir [ARCHITECTURE.md](../../ARCHITECTURE.md#authentification-web).

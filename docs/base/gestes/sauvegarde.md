@@ -35,7 +35,12 @@ Ne publiez pas `data-avant-restauration` : supprimez-le, ou déplacez-le hors du
 
 ## Données du site internet
 
-La sauvegarde ci-dessus ne les couvre **pas** : elles sont distinctes. L'application n'a pas de bouton d'export, et la formule gratuite de Supabase ne fournit pas de sauvegarde automatique téléchargeable (non vérifié sur votre compte).
+La sauvegarde ci-dessus ne les couvre **pas**, et la formule gratuite de Supabase ne sauvegarde rien pour vous. **Une fois par mois :**
+
+1. Sur le site, ouvrez **Mon profil** → **Sauvegarde** → **Télécharger mes données**.
+2. Rangez le fichier `suivi-ma-sante-….json` avec vos autres sauvegardes, hors du dossier du projet. Il contient les données médicales de **tous** les profils, en clair : ne l'envoyez pas par email.
+
+Le même bouton existe dans l'app du PC. Le fichier ne contient pas le mot de passe du site. Il n'y a pas encore de bouton pour **recharger** ce fichier : en cas de besoin, demandez à Claude.
 
 ## Fichier d'export de décembre
 
