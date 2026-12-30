@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, NavLink } from 'react-router-dom';
-import { api, getCurrentProfileId, setCurrentProfileId } from './api.js';
+import { api, SESSION_EXPIRED, getCurrentProfileId, setCurrentProfileId } from './api.js';
 import ProfileSelect from './pages/ProfileSelect.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import BilansSanguins from './pages/BilansSanguins.jsx';
@@ -45,17 +45,33 @@ export default function App() {
   const loadProfiles = () => api.profiles.list().then(setProfiles).catch((e) => setError(e.message));
 
   useEffect(() => {
-    api.health().then((h) => {
+    // Les deux appels partent ensemble : un aller-retour de moins à l'ouverture.
+    const status = api.auth.status();
+    status.catch(() => {}); // ignorée sur l'app locale, traitée plus bas sur le web
+    api.health().then(async (h) => {
       setAuthRequired(h.authRequired);
       if (!h.authRequired) {
         loadProfiles();
         return;
       }
-      api.auth.status().then(({ authenticated: ok }) => {
-        setAuthenticated(ok);
-        if (ok) loadProfiles();
-      });
+      const { authenticated: ok } = await status;
+      setAuthenticated(ok);
+      if (ok) loadProfiles();
     }).catch((e) => setError(e.message));
+  }, []);
+
+  // Session expirée : retour à l'écran de connexion. Et filet de sécurité :
+  // toute erreur non traitée par une page (ex. suppression) est affichée.
+  const [notice, setNotice] = useState(null);
+  useEffect(() => {
+    const onExpired = () => setAuthenticated(false);
+    const onUnhandled = (e) => setNotice(e.reason?.message || 'Une erreur est survenue');
+    window.addEventListener(SESSION_EXPIRED, onExpired);
+    window.addEventListener('unhandledrejection', onUnhandled);
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED, onExpired);
+      window.removeEventListener('unhandledrejection', onUnhandled);
+    };
   }, []);
 
   const selectProfile = (id) => {
@@ -76,13 +92,12 @@ export default function App() {
     setProfiles(null);
   };
 
+  if (authRequired && authenticated === false) {
+    return <Login onSuccess={() => { setError(null); setNotice(null); setAuthenticated(true); loadProfiles(); }} />;
+  }
   if (error) return <div className="page"><p className="error">{error}</p></div>;
   if (authRequired === null) return <div className="page"><p className="muted">Chargement…</p></div>;
   if (authRequired && authenticated === null) return <div className="page"><p className="muted">Chargement…</p></div>;
-
-  if (authRequired && authenticated === false) {
-    return <Login onSuccess={() => { setAuthenticated(true); loadProfiles(); }} />;
-  }
 
   if (!profiles) return <div className="page"><p className="muted">Chargement…</p></div>;
 
@@ -133,6 +148,12 @@ export default function App() {
         </footer>
       </aside>
       <main className="content">
+        {notice && (
+          <p className="error" role="alert">
+            {notice}{' '}
+            <button type="button" className="btn ghost small" onClick={() => setNotice(null)}>Fermer</button>
+          </p>
+        )}
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/synthese" element={<Synthese />} />

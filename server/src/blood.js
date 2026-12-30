@@ -4,6 +4,7 @@ import pdfParse from 'pdf-parse/lib/pdf-parse.js';
 import db from './db/index.js';
 import { CATALOG } from './catalog.js';
 import { getInsight } from './insights.js';
+import { optionalNumber } from './errors.js';
 
 const router = Router();
 const upload = multer({
@@ -46,10 +47,10 @@ async function insertResults(handle, testId, results = []) {
         testId,
         r.theme || 'Autre',
         r.marker,
-        Number(r.value),
+        optionalNumber(r.value, r.marker),
         r.unit || null,
-        r.ref_min === '' || r.ref_min == null ? null : Number(r.ref_min),
-        r.ref_max === '' || r.ref_max == null ? null : Number(r.ref_max),
+        optionalNumber(r.ref_min, `${r.marker} (ref. min)`),
+        optionalNumber(r.ref_max, `${r.marker} (ref. max)`),
       ]
     );
   }
@@ -278,9 +279,16 @@ router.get('/catalog', (req, res) => res.json(CATALOG));
 
 router.get('/tests', async (req, res) => {
   const tests = await db.all('SELECT * FROM blood_tests WHERE profile_id = ? ORDER BY date DESC', [req.profileId]);
-  for (const t of tests) {
-    t.results = await db.all('SELECT * FROM blood_results WHERE blood_test_id = ? ORDER BY theme, marker', [t.id]);
-  }
+  // Une seule requête pour tous les bilans (et non une par bilan) : sur le web,
+  // chaque requête est un aller-retour vers la base.
+  const results = await db.all(
+    `SELECT br.* FROM blood_results br JOIN blood_tests bt ON bt.id = br.blood_test_id
+     WHERE bt.profile_id = ? ORDER BY br.theme, br.marker`,
+    [req.profileId]
+  );
+  const byTest = new Map(tests.map((t) => [t.id, []]));
+  for (const r of results) byTest.get(r.blood_test_id)?.push(r);
+  for (const t of tests) t.results = byTest.get(t.id);
   res.json(tests);
 });
 
@@ -347,7 +355,7 @@ router.get('/references', async (req, res) => {
 });
 
 router.put('/references/:marker', async (req, res) => {
-  const marker = decodeURIComponent(req.params.marker);
+  const { marker } = req.params; // déjà décodé par Express
   const { unit, ref_min, ref_max, theme } = req.body;
   await db.run(
     `INSERT INTO marker_references (profile_id, marker, theme, unit, ref_min, ref_max, updated_at)
@@ -361,8 +369,8 @@ router.put('/references/:marker', async (req, res) => {
       marker,
       theme || null,
       unit || null,
-      ref_min === '' || ref_min == null ? null : Number(ref_min),
-      ref_max === '' || ref_max == null ? null : Number(ref_max),
+      optionalNumber(ref_min, 'min'),
+      optionalNumber(ref_max, 'max'),
       new Date().toISOString(),
     ]
   );
@@ -372,7 +380,7 @@ router.put('/references/:marker', async (req, res) => {
 router.delete('/references/:marker', async (req, res) => {
   await db.run(
     'DELETE FROM marker_references WHERE marker = ? AND profile_id = ?',
-    [decodeURIComponent(req.params.marker), req.profileId]
+    [req.params.marker, req.profileId]
   );
   res.status(204).end();
 });
