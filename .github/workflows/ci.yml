@@ -1,0 +1,41 @@
+# Vérification obligatoire avant toute mise en ligne. Aucun secret ici, et
+# jamais d'accès à la vraie base : les tests créent des bases jetables.
+name: ci
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - name: Installer
+        run: |
+          # --ignore-scripts : sinon better-sqlite3 est compilé pour Electron
+          npm ci --ignore-scripts
+          npm rebuild better-sqlite3
+          npm --prefix client ci
+      - name: Construire l'interface
+        run: npm run build:client
+      - name: Tests, app du PC (SQLite)
+        run: npm test
+      - name: Tests, site (Postgres)
+        run: npm run test:web
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26 # la version utilisée par Vercel
+      - name: Tests, site avec la version de Node de Vercel
+        run: npm run test:web

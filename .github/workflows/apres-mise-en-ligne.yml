@@ -1,0 +1,36 @@
+# Après chaque mise en ligne : attend Vercel, puis vérifie que le site répond.
+# Sans mot de passe et sans secret : aucune donnée n'est lue.
+name: apres-mise-en-ligne
+on:
+  push:
+    branches: [claude/epic-thompson-q8ujca]
+  workflow_dispatch:
+permissions:
+  contents: read
+  statuses: read
+concurrency:
+  group: apres-mise-en-ligne
+  cancel-in-progress: true
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Attendre la fin du déploiement Vercel
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 60); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" --jq '[.statuses[] | select(.context == "Vercel")][0].state // "absent"')
+            echo "Vercel : $state"
+            case "$state" in
+              success) exit 0 ;;
+              failure | error) echo "::error::Le déploiement Vercel a échoué : le site reste sur la version précédente."; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Pas de réponse de Vercel après 10 minutes."; exit 1
+      - name: Vérifier le site
+        run: node scripts/verifier-site.mjs

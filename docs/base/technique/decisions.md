@@ -11,6 +11,10 @@
 | **Le site fait foi** : les nouvelles saisies se font en ligne ; le PC garde sa base intacte (archive, OCR) | Deux carnets s'éloignent à chaque saisie | Utilisatrice (audit d'architecture) |
 | Bases locale et web séparées, sans synchronisation ; copie unique en décembre 2026 | — | Constat |
 | Une seule fonction Vercel (`api/index.js`) | Plus de quota ni de fichier par route | Audits, vérifié sur une version d'essai |
+| Mise en ligne par pull request, avec contrôle automatique obligatoire | Un push partait en ligne sans aucun contrôle | Audit du harness, demandé par l'utilisatrice |
+| Versions d'essai sans base de données | Elles partageaient les vraies données | Audit du harness |
+| Node 26 gardé sur le site, et testé dans la CI | Changer de version aurait modifié la production sans bénéfice | Audit du harness |
+| Ni linter, ni TypeScript, ni tests de navigateur automatiques | Coût d'entretien supérieur au gain pour un projet de cette taille | [Audit du harness](../../audits/harness.md) |
 | Un seul code pour les deux versions, avec un adaptateur SQLite / Postgres | Éviter deux applications à maintenir | Code (`server/src/db/index.js`) |
 | Actions de connexion regroupées sur `/api/auth` | Ancienne limite de 12 fonctions Vercel (disparue) | Code (`auth.js`), ARCHITECTURE |
 | Conseils par règles écrites à la main, sans IA | Fiables et explicables | Commentaires du code |

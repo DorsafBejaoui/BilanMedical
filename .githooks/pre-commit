@@ -1,0 +1,11 @@
+#!/bin/sh
+# Dépôt PUBLIC : refuse un commit qui contient un fichier de données ou un secret.
+refuse() { printf 'Commit refusé (dépôt public). %s\n%s\n' "$1" "$2" >&2; exit 1; }
+
+files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E -i '(^|/)\.env($|\.)|\.(db|db-wal|db-shm|sqlite|sqlite3|pdf|csv)$|(^|/)export[^/]*\.json$|suivi-ma-sante-[0-9-]+\.json$')
+[ -z "$files" ] || refuse 'Fichiers de données ou de secrets :' "$files"
+
+# Adresse de base avec mot de passe, clés Resend, Supabase, Vercel, GitHub, Anthropic, clé privée.
+secrets='postgres(ql)?://[^:@/ ]+:[^@$ ]+@|\b(re_[A-Za-z0-9]{8,}_|sbp_|sb_secret_|vcp_|ghp_|github_pat_|sk-ant-)[A-Za-z0-9]|-----BEGIN [A-Z ]*PRIVATE KEY'
+lines=$(git diff --cached --no-color --unified=0 -- . ':(exclude)*package-lock.json' | grep '^+' | grep -E "$secrets" | grep -v -E '@(127\.0\.0\.1|localhost)[:/]' | cut -c1-40)
+[ -z "$lines" ] || refuse 'Ces lignes ressemblent à un secret (coupées à 40 caractères) :' "$lines"

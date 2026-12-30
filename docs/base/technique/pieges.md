@@ -4,17 +4,25 @@ Le routage Vercel est décrit dans [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 ## Avant de tester
 
-- **Toujours une base jetable.** Sans `DB_PATH`, le serveur écrit dans `data/bilanmedical.db`, les vraies données. Sous `cmd` : `set DB_PATH=C:\temp\essai.db`, puis fermez la fenêtre après l'essai.
+- `npm test` et `npm run test:web` créent leur base jetable tout seuls. Pour lancer le serveur à la main, **toujours une base jetable** : sans `DB_PATH`, le serveur écrit dans `data/bilanmedical.db`, les vraies données. Sous `cmd` : `set DB_PATH=C:\temp\essai.db`, puis fermez la fenêtre après l'essai.
 - Les routes de données exigent l'en-tête `X-Profile-Id` (`curl -H "X-Profile-Id: 1" …`), sinon erreur 400.
 
-## Installation neuve : le serveur local ne démarre pas
+## Deux versions de SQLite
 
-Reproduit sous Linux : après `npm run install:all`, `npm run dev` échoue avec `NODE_MODULE_VERSION`. Le `postinstall` de la racine compile `better-sqlite3` pour **Electron**, alors que `npm run dev` utilise **Node**. `cd server && npm install` crée une copie compilée pour Node, prioritaire, qui survit aux `install:all` suivants (vérifié).
+Le `postinstall` de la racine compile `better-sqlite3` pour **Electron**, alors que `npm run dev` et les tests utilisent **Node** (sinon : erreur `NODE_MODULE_VERSION`).
+
+- Sur un PC : `npm run install:all` installe aussi une copie pour Node dans `server/`, prioritaire (vérifié sur une installation neuve, sous Linux).
+- En session cloud et dans la CI : `npm ci --ignore-scripts && npm rebuild better-sqlite3`.
+
+## Le site tourne avec Node 26, les sessions avec Node 22
+
+- `better-sqlite3` ne se compile pas avec Node 26 : le PC doit garder une version plus ancienne. Le site ne s'en sert pas.
+- Une différence invisible en local a déjà mordu : `pdf-parse` rejetait au hasard des PDF valides (environ 1 sur 8 dans nos essais avec Node 26). Passer par `readPdfText` (`server/src/pdfText.js`). La CI rejoue donc les tests du site avec Node 26.
 
 ## Mise en ligne
 
-- Un push sur `claude/epic-thompson-q8ujca` **part en production**, même pour de la documentation.
-- Les déploiements Preview partagent la base de production (d'après PROJECT.md).
+- Tout ce qui entre dans `claude/epic-thompson-q8ujca` **part en production**, même de la documentation : grouper les petites mises à jour. GitHub n'accepte qu'une pull request avec `ci` verte.
+- Les versions d'essai (Preview) n'ont **pas de base de données** : elles prouvent que le site se construit et démarre, pas que les écrans marchent. Pour ça : `npm run test:web`.
 - Variable d'environnement modifiée : il faut **redéployer**.
 - Tester uniquement sur https://bilanmedical-web.vercel.app.
 

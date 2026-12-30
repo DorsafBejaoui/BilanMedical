@@ -2,7 +2,21 @@
 
 Le *harness*, c'est tout ce qui encadre le travail des sessions Claude et vérifie la qualité : consignes, réglages, tests, contrôles automatiques, mise en ligne, relais entre sessions.
 
-Périmètre : commit `27ab4be`. Rien n'a été installé ni modifié (seul ce fichier est ajouté). L'architecture et la performance sont traitées par deux autres audits.
+> **Mis en œuvre le 30/12/2026.** Le texte ci-dessous est l'audit d'origine, gardé pour mémoire : ses exemples de code ne sont plus à copier. L'état actuel est décrit dans [l'usine](../base/usine.md).
+>
+> | Constats | Ce qui a été fait |
+> |---|---|
+> | C1, C9, C10 | `CLAUDE.md`, règles, hook de démarrage, garde avant commit, trois skills. `npm run install:all` répare aussi l'installation sur un PC |
+> | C2, C13 | Pull request et vérification `ci` obligatoires sur la branche de production |
+> | C3, C5 | Tests dans `test/`, joués sur SQLite et sur Postgres. Onze anciens bugs réintroduits exprès : tous détectés |
+> | C4 | Secrets Vercel réservés à la production, valeurs factices pour les versions d'essai |
+> | C6 | `migration/schema.sql` complété ; un test compare les deux bases |
+> | C7 | Inutile finalement : le Postgres de test accepte le SSL, le pilote n'a pas changé |
+> | C8 | Remplacé par un contrôle lancé chez GitHub après chaque publication : aucun réglage à changer |
+> | C11 | Choix inverse : Node 26 reste sur le site, et la CI le teste. Cela a révélé un bug d'import de PDF |
+> | C12 | Consigne : grouper la documentation |
+
+Périmètre : commit `27ab4be`. Au moment de l'audit, rien n'avait été installé ni modifié. L'architecture et la performance sont traitées par deux autres audits.
 
 Légende : ✅ **vérifié** (essayé ou lu à la source) · 🧪 **proposé, non testé**.
 

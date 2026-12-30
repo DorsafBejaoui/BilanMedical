@@ -1,6 +1,12 @@
 # Vérifier un déploiement
 
-Chaque envoi de code sur la branche `claude/epic-thompson-q8ujca` met le site à jour **automatiquement**, même s'il ne s'agit que de documentation.
+Chaque publication met le site à jour **automatiquement**, puis un contrôle vérifie que le site répond.
+
+**Le plus simple :** ouvrez la page [apres-mise-en-ligne](https://github.com/DorsafBejaoui/BilanMedical/actions/workflows/apres-mise-en-ligne.yml). Première ligne avec une coche verte ✅ : la dernière publication est en ligne et répond. Croix rouge ❌ : signalez-le à Claude.
+
+Ce contrôle ne se connecte pas : il ne voit pas vos données et ne remplace pas votre essai (étape 4).
+
+## Dans le détail, sur Vercel
 
 1. Sur https://vercel.com, ouvrez le projet **bilanmedical-web** → **Deployments**.
 2. La ligne la plus récente marquée **Production** doit être **Ready**, avec la description de la modification attendue. **Error** : le site reste sur la version d'avant ; signalez-le à Claude.
@@ -9,7 +15,7 @@ Chaque envoi de code sur la branche `claude/epic-thompson-q8ujca` met le site à
 
 Les autres adresses en `vercel.app` peuvent montrer une version figée.
 
-⚠️ Les essais « **Preview** » utilisent, d'après [PROJECT.md](../../PROJECT.md#variables-denvironnement-vercel-production--preview), les mêmes réglages que le site réel, donc **les mêmes données** : ne supprimez rien « pour essayer ».
+Les essais « **Preview** » n'ont pas de base de données : l'écran de connexion s'affiche, mais aucun mot de passe n'y fonctionne. C'est normal, et cela protège vos données.
 
 ## Après un changement de réglage
 

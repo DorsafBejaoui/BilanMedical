@@ -43,7 +43,7 @@ cd ..
 npm run dev
 ```
 
-Cela se produit sur une installation neuve ([explication](../technique/pieges.md#installation-neuve--le-serveur-local-ne-démarre-pas)). Une fois fait, cela ne devrait pas revenir.
+Cela peut arriver après un changement de version de Node ([explication](../technique/pieges.md#deux-versions-de-sqlite)). `npm run install:all` fait maintenant cette étape tout seul.
 
 ## Autres cas
 

@@ -7,14 +7,16 @@ Document vivant, à tenir à jour par la session PM et par chaque session de dé
 | | |
 |---|---|
 | Dépôt GitHub | https://github.com/DorsafBejaoui/BilanMedical |
-| Branche de développement | `claude/epic-thompson-q8ujca` |
+| Branche de production | `claude/epic-thompson-q8ujca` (modifiable seulement par pull request) |
 | Application web (URL stable) | https://bilanmedical-web.vercel.app |
 | Mot de passe d'accès au site | Géré depuis Mon profil → 🔒 Sécurité (plus un mot de passe fixe depuis la mise en place de l'auth — voir `docs/ARCHITECTURE.md`) |
 | Projet Vercel | `bilanmedical-web` — project_id `prj_Nh807LIDr50qdfDzJXkyHnjU70dO`, team_id `team_JzKas0qCey5trlC61YpuAePP` |
 | Projet Supabase | `bilanmedical-web` — project_id `akfnckydlsmslmthowzs`, région `eu-west-3` |
 | Service email (reset mot de passe) | Resend — clé API en variable d'environnement Vercel `RESEND_API_KEY` |
 
-### Variables d'environnement Vercel (production + preview)
+### Variables d'environnement Vercel
+
+Les secrets sont réservés à la **production**. Les versions d'essai (preview) reçoivent des valeurs factices pour `DATABASE_URL` et `AUTH_SECRET` : elles démarrent, mais n'ont aucune donnée.
 
 | Variable | Rôle |
 |---|---|
@@ -31,8 +33,11 @@ Statuts : 📋 À faire · 🔄 En cours · ✅ Fait
 | # | Titre | Statut | Notes |
 |---|---|---|---|
 | 1 | Durcir l'authentification web | 📋 À faire | Priorité proposée : haute. Détails transmis à la session PM, à ne pas écrire ici (dépôt public) |
-| 2 | Router tout `/api/*` vers une seule fonction Vercel | 📋 À faire | Une réécriture explicite `/api/(.*)` vers un point d'entrée unique remplacerait les 12 fichiers et lèverait la contrainte de quota. À valider sur un déploiement de preview |
-| 3 | Vérifier en production les actions jamais testées | 📋 À faire | Modifier/supprimer dans chaque module, import PDF, import CSV, graphique du tableau de bord. Seul l'affichage a été confirmé |
+| 2 | Router tout `/api/*` vers une seule fonction Vercel | ✅ Fait | `api/index.js` |
+| 3 | Vérifier les actions jamais testées | ✅ Fait par des tests | Créer, modifier, supprimer dans chaque module, import PDF et CSV : couverts par `npm run test:web`. Reste un essai par l'utilisatrice sur le site : importer un vrai PDF, enregistrer une valeur usuelle |
+| 4 | Harnais : consignes, tests, contrôles automatiques, publication par pull request | ✅ Fait | [L'usine](base/usine.md) |
+| 5 | Recharger une sauvegarde téléchargée | 📋 À faire | « Télécharger mes données » existe ; l'inverse n'existe pas, donc une restauration serait manuelle |
+| 6 | Version d'essai avec des données inventées | 📋 À faire, si besoin | Second projet Supabase gratuit rempli de données fictives. Utile pour essayer un écran avant publication |
 
 ### Idées identifiées mais non priorisées
 
@@ -82,15 +87,11 @@ Statuts : 📋 À faire · 🔄 En cours · ✅ Fait
 - **Constat** : l'export local contenait 88 valeurs usuelles, 72 ont été importées dans Supabase. Les 16 manquantes étaient des doublons au nom mal encodé (ex. `Cholest�rol total`), chacun ayant une version correcte et plus récente, elle bien importée
 - **Reste à faire** : rien côté web ; les doublons existent toujours dans la base locale
 
-## Organisation du travail : session PM vs sessions de dev
+### 10. Import de PDF refusé au hasard sur le site
+- **Constat** : trouvé par les nouveaux tests, pas signalé par l'utilisatrice. Avec la version de Node du site (26), environ 1 PDF valide sur 8 était déclaré illisible dans nos essais (PDF inventés) ; aucun avec Node 22, celle des sessions
+- **Cause** : la bibliothèque `pdf-parse` se trompe selon la façon dont le fichier lui est transmis
+- **Fix** : `server/src/pdfText.js` ; la CI rejoue les tests du site avec Node 26
 
-- **Session PM** (celle qui lit ce document en premier) : rôle de chef de projet technique senior. Comprend le besoin, le challenge, le découpe en tickets clairs dans ce document, et **déclenche les sessions de dev** correspondantes (outil d'orchestration `create_session`, contexte du ticket injecté directement). Peut toucher au code ponctuellement (petite correction, revue, dépannage) mais la propriété de la qualité du code et l'implémentation des tickets reviennent aux sessions de dev — idéalement une session dédiée/spécialisée par ticket ou par type de fonctionnalité, pour ne pas faire exploser son propre contexte.
-- **Session de dev** : exécute un ticket précis. Lit `ARCHITECTURE.md` + le ticket, implémente, teste (régression locale + build), déploie, rapporte à la session PM. Reste concentrée sur son ticket.
-- Ce document (`PROJECT.md`) est mis à jour à chaque session significative : nouveau ticket, bug trouvé/corrigé, nouveau lien ou identifiant important — par la session PM en priorité.
+## Organisation du travail
 
-## Conventions de travail (rappel pour toute session, PM ou dev)
-
-- **Le dépôt est public** : jamais de secret, de donnée médicale ni de détail de faille non corrigée dans le code, les docs ou les messages de commit
-- Jamais de modification qui dégrade le comportement de l'app locale (Electron/SQLite) — toujours tester en local avant de pousser
-- Toute nouvelle route `/api/*` doit respecter le piège Vercel n°2 (voir ARCHITECTURE.md) et vérifier le compte de fonctions avant ajout
-- Toujours vérifier/tester sur l'URL stable `bilanmedical-web.vercel.app`, jamais une URL de déploiement figée
+Rôles, modèle de ticket, définition de « terminé » et outils : [l'usine](base/usine.md). Règles absolues : [`CLAUDE.md`](../CLAUDE.md).

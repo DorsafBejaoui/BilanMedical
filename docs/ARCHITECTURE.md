@@ -30,8 +30,7 @@ Application de suivi médical personnel/familial, avec **deux déploiements à p
 ## Démarrage en local (développement)
 
 ```bash
-npm run install:all   # installe les dépendances racine + client
-cd server && npm install && cd ..   # une fois : version de better-sqlite3 pour Node
+npm run install:all   # installe les dépendances racine + client + serveur
 npm run dev            # lance client (Vite, port 5173) + serveur (port 3001) en parallèle
 ```
 Base SQLite créée automatiquement dans `data/bilanmedical.db` (ignoré par git). Pour un test isolé avec une base jetable, définir `DB_PATH=/chemin/vers/test.db` avant de lancer le serveur seul (`cd server && node src/index.js`).
@@ -101,13 +100,19 @@ Pas de script automatisé bout-en-bout fiable à ce jour : la connexion directe 
 
 ## Tests avant toute mise en production
 
-Avant de pousser une modification touchant `server/src/*.js` ou `client/src/*` :
+```bash
+npm test               # configuration de l'app du PC : SQLite, sans connexion
+npm run test:web       # configuration du site : Postgres jetable, session obligatoire
+npm run build:client
+```
 
-1. **Régression locale** : démarrer le serveur local (`cd server && node src/index.js`, sans `DATABASE_URL` ni `VERCEL`) et vérifier au `curl` les endpoints touchés
-2. **Build client** : `cd client && npm run build` — doit réussir sans erreur
-3. **Vérification visuelle** si changement CSS/layout (Playwright disponible, voir pratique utilisée dans cette conversation : rendu du CSS buildé dans une page HTML minimale, capture d'écran)
-4. Pousser sur `claude/epic-thompson-q8ujca`, laisser le déploiement automatique Vercel se déclencher, vérifier `READY` sans erreur (`mcp__Vercel__get_deployment`, `mcp__Vercel__get_runtime_errors`)
-5. Demander une vérification manuelle à l'utilisatrice sur l'URL stable (`bilanmedical-web.vercel.app`, jamais une URL de déploiement spécifique type `bilanmedical-xxxxx-dorsafbejaoui.vercel.app` — ces URLs sont figées et ne reflètent pas les mises à jour suivantes)
+- `test/aide/serveur.js` démarre la vraie application sur une base jetable. Il ignore `DATABASE_URL` et refuse toute base qui n'est pas sur la machine.
+- `scripts/tests-web.sh` utilise le Postgres installé dans les sessions cloud et chez GitHub.
+- Ces commandes sont rejouées par `.github/workflows/ci.yml` sur chaque pull request, y compris avec la version de Node de Vercel.
+- `scripts/verifier-site.mjs` contrôle le site en ligne après chaque publication, sans se connecter. Depuis une session cloud, le réseau peut refuser l'adresse du site : lire alors le résultat sur GitHub (`apres-mise-en-ligne`).
+- Ce que les tests ne voient pas : l'apparence des écrans, l'OCR, le schéma réel de Supabase.
+
+Le déroulé complet d'un ticket est dans [l'usine](base/usine.md).
 
 ## Historique des pièges/bugs significatifs
 

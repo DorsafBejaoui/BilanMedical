@@ -29,4 +29,6 @@ site_auth   (mot de passe du site ; une ligne ; inutilisée en local)
 
 `schema.sql` permet de recréer la base entière. La RLS (protection par ligne) est active sur les 12 tables, sans règle : seul le serveur, par sa connexion directe, lit les données. **Toute nouvelle table doit avoir la RLS activée.**
 
+`npm run test:web` compare les colonnes des deux bases et vérifie la RLS ; les tests signalent aussi une table oubliée dans la sauvegarde ou dans le contrôle de cloisonnement. Ils ne voient **pas** la base Supabase réelle : appliquer la migration reste une étape à la main.
+
 Le code SQL doit rester compatible avec les deux bases : paramètres `?`, horodatages calculés en JavaScript.
