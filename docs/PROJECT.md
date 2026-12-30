@@ -38,6 +38,15 @@ Statuts : 📋 À faire · 🔄 En cours · ✅ Fait
 | 4 | Harnais : consignes, tests, contrôles automatiques, publication par pull request | ✅ Fait | [L'usine](base/usine.md) |
 | 5 | Recharger une sauvegarde téléchargée | 📋 À faire | « Télécharger mes données » existe ; l'inverse n'existe pas, donc une restauration serait manuelle |
 | 6 | Version d'essai avec des données inventées | 📋 À faire, si besoin | Second projet Supabase gratuit rempli de données fictives. Utile pour essayer un écran avant publication |
+| 7 | Affichage : bouton « Se déconnecter » illisible, grands vides dans les formulaires | 📋 À faire | Détail ci-dessous |
+
+### Ticket #7 — Bouton « Se déconnecter » illisible et grands vides dans les formulaires
+- Pourquoi : le texte du bouton est foncé sur fond bleu foncé ; dans Mon profil, le bloc Sécurité (et toute la page sur téléphone) a de grands espaces vides entre les champs
+- À faire : dans `client/src/styles.css`, `.btn.ghost` l'emporte sur `.sidebar-logout` (plus précis) ; `.form-row label { flex: 1 1 140px }` devient une **hauteur** de 140 px quand la ligne passe en colonne. Vérifier aussi qu'on peut se déconnecter sur téléphone, où le pied de la barre latérale est masqué
+- Hors périmètre : refaire le style des écrans
+- Vérification : captures de Mon profil avant et après, en 1280 px et en 390 px de large
+- Touche : les deux ; schéma de base non
+- Branche : `claude/ticket-7-affichage-formulaires`
 
 ### Idées identifiées mais non priorisées
 
