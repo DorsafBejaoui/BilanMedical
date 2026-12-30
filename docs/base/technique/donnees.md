@@ -27,6 +27,6 @@ site_auth   (mot de passe du site ; une ligne ; inutilisée en local)
 3. La liste des champs autorisés dans `index.js` (`crudRouter`, `PROFILE_FIELDS`, `RADIO_FIELDS`) ou `profiles.js` ; sinon le champ est ignoré en silence.
 4. L'écran.
 
-`schema.sql` ne contient **ni la table `site_auth`** (présente sur Supabase) **ni l'activation de la RLS** (la protection par ligne). Sur Supabase, la RLS est active sur les 12 tables, sans règle (constaté le 29/12/2026) : seul le serveur, par sa connexion directe, lit les données. **Toute nouvelle table doit avoir la RLS activée.**
+`schema.sql` permet de recréer la base entière. La RLS (protection par ligne) est active sur les 12 tables, sans règle : seul le serveur, par sa connexion directe, lit les données. **Toute nouvelle table doit avoir la RLS activée.**
 
 Le code SQL doit rester compatible avec les deux bases : paramètres `?`, horodatages calculés en JavaScript.

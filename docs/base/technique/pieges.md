@@ -1,6 +1,6 @@
 # Pièges connus
 
-Les pièges Vercel détaillés sont dans [ARCHITECTURE.md](../../ARCHITECTURE.md#️-pièges-vercel-découverts-lire-avant-de-toucher-à-api).
+Le routage Vercel est décrit dans [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 ## Avant de tester
 
@@ -37,13 +37,9 @@ Reproduit sous Linux : après `npm run install:all`, `npm run dev` échoue avec 
 - Import PDF : [date et unités à vérifier](extraction-pdf.md#à-vérifier-à-chaque-import).
 - Plages personnalisées ignorées dans la vue « Rapports » ([détail](extraction-pdf.md#quelle-plage-est-utilisée-)).
 - [Écrans présents mais inaccessibles](modules.md#écrans-présents-dans-le-code-mais-inaccessibles).
-- [Schéma Postgres incomplet](donnees.md#ajouter-ou-modifier-un-champ).
 
 ## Erreurs dans les anciens documents
 
 | Document | Ce qui est écrit | Ce que montre le code |
 |---|---|---|
-| ARCHITECTURE.md (structure `api/`), PROJECT.md (backlog 3) | Un graphique sur le tableau de bord | Il n'y en a pas ; la courbe des mesures est dans `Suivi.jsx`, inaccessible |
-| ARCHITECTURE.md (démarrage local) | `install:all` puis `dev` suffisent | Voir « Installation neuve » ci-dessus |
-| ARCHITECTURE.md (structure `api/`, pièges Vercel) | Un fichier par route, limite de 12 | Une seule fonction, voir plus haut |
-| README.md (racine) | Mono-utilisateur, sans authentification, SQLite seul, fichier `db.js` | Multi-profils, site avec mot de passe, `db/` avec deux pilotes |
+| PROJECT.md (backlog 3) | Un graphique sur le tableau de bord | Il n'y en a pas ; la courbe des mesures est dans `Suivi.jsx`, inaccessible |

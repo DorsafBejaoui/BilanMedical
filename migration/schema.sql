@@ -144,3 +144,29 @@ CREATE TABLE marker_references (
   updated_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
   PRIMARY KEY (profile_id, marker)
 );
+
+-- Mot de passe du site (une seule ligne). Inutilisée par l'app locale.
+CREATE TABLE site_auth (
+  id                  SERIAL PRIMARY KEY,
+  password_hash       TEXT NOT NULL,
+  reset_email         TEXT,
+  reset_token         TEXT,
+  reset_token_expires TIMESTAMPTZ,
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Protection par ligne (RLS) sur TOUTES les tables, sans aucune règle : seul le
+-- serveur, par sa connexion directe, lit les données. À faire aussi pour toute
+-- nouvelle table.
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE measurements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bilans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE appointments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE summaries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE blood_tests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE blood_results ENABLE ROW LEVEL SECURITY;
+ALTER TABLE radiology_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE profile_activities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE medications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE marker_references ENABLE ROW LEVEL SECURITY;
+ALTER TABLE site_auth ENABLE ROW LEVEL SECURITY;
