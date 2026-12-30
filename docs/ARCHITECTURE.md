@@ -89,8 +89,8 @@ Système de compte familial unique (pas de comptes individuels), actif uniquemen
   | Mot de passe (connexion et changement) | 10 par 15 min | 10 par 15 min | 50 par 15 min |
   | Demande d'email de réinitialisation | 3 par heure | 3 par heure | 4 par heure |
 
-  - Un « appareil connu » s'est déjà connecté une fois : le cookie signé `bms_device` (1 an) le prouve, sans donner aucun accès. Il échappe au total, pour que des essais venus d'inconnus ne bloquent pas la famille. Compromis : pendant une telle attaque, un appareil **neuf** doit attendre la fin de la période, ou utiliser un lien de réinitialisation
-  - Un essai réussi est rendu ; un essai refusé ne prolonge pas l'attente
+  - Un « appareil connu » s'est déjà connecté une fois : le cookie signé `bms_device` (1 an) le prouve, sans donner aucun accès. Il a ses propres compteurs, y compris par adresse : les essais d'inconnus ne le bloquent pas
+  - Un essai réussi est rendu ; une réinitialisation par email remet à zéro les compteurs du visiteur ; un essai refusé ne prolonge pas l'attente
   - Compteurs dans la table `auth_limits` (la mémoire d'une fonction Vercel n'est ni partagée ni durable), en une seule requête SQL par compteur. Adresses IP gardées sous forme d'empreinte ; lignes périmées effacées au fil de l'eau
   - Adresse lue uniquement dans `x-vercel-forwarded-for`, écrit par Vercel ([documentation](https://vercel.com/docs/headers/request-headers)). Un réseau IPv6 /64 compte pour une adresse
   - Débloquer tout de suite : `delete from auth_limits;` dans Supabase, sans conséquence

@@ -30,7 +30,9 @@ Il faut avoir accès à votre compte Supabase, et que le projet soit [réveillé
 2. Copiez la ligne obtenue (elle commence par `$2`).
 3. Sur Supabase : projet **bilanmedical-web** → **SQL Editor**, collez-la à la place de `COLLER_ICI`, puis **Run** :
    ```sql
-   update site_auth set password_hash = 'COLLER_ICI', session_version = session_version + 1;
+   update site_auth set password_hash = 'COLLER_ICI', session_version = session_version + 1,
+     reset_token = null, reset_token_expires = null;
+   delete from auth_limits;
    ```
 4. Connectez-vous avec le nouveau mot de passe, puis fermez la fenêtre de commandes (`exit`).
 

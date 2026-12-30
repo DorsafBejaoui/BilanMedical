@@ -10,8 +10,8 @@ import db from './db/index.js';
 const MINUTE = 60 * 1000;
 
 // `each` : par adresse IP, et par appareil connu. `global` : tous les
-// appareils INCONNUS réunis. Un appareil déjà connecté une fois n'est pas
-// soumis au total : des inconnus ne peuvent donc pas enfermer la famille dehors.
+// appareils INCONNUS réunis. Un appareil déjà connecté une fois a ses propres
+// compteurs : les essais d'inconnus, même sur la même adresse, ne le bloquent pas.
 export const PASSWORD_LIMIT = { name: 'password', each: 10, global: 50, period: 15 * MINUTE };
 // 4 emails par heure au total, pour rester sous le quota gratuit de Resend.
 export const EMAIL_LIMIT = { name: 'email', each: 3, global: 4, period: 60 * MINUTE };
@@ -54,23 +54,40 @@ async function hit(key, period) {
   return { hits, resetAt: Number(row.reset_at) };
 }
 
+// Compteurs propres au visiteur (sans le total des inconnus).
+function ownKeys(req, limit, device) {
+  const ip = clientAddress(req);
+  return device
+    ? [counterKey(limit, 'known-ip', ip), counterKey(limit, 'device', device)]
+    : [counterKey(limit, 'ip', ip)];
+}
+
 // À appeler AVANT de vérifier un mot de passe ou d'envoyer un email.
 // `device` : identifiant d'un appareil déjà connecté une fois, sinon null.
 // Renvoie `refund`, qui rend l'essai quand il était légitime.
 export async function takeAttempt(req, limit, device) {
-  const counters = [[counterKey(limit, 'ip', clientAddress(req)), limit.each]];
-  if (device) counters.push([counterKey(limit, 'device', device), limit.each]);
-  else counters.push([counterKey(limit, 'global', ''), limit.global]);
+  const counters = ownKeys(req, limit, device).map((key) => [key, limit.each]);
+  if (!device) counters.push([counterKey(limit, 'global', ''), limit.global]);
 
+  const taken = [];
+  const refund = async () => {
+    for (const key of taken) await db.run('UPDATE auth_limits SET hits = hits - 1 WHERE key = ? AND hits > 0', [key]);
+  };
   for (const [key, max] of counters) {
     const { hits, resetAt } = await hit(key, limit.period);
-    if (hits > max) throw tooManyAttempts(resetAt);
-  }
-  return async function refund() {
-    for (const [key] of counters) {
-      await db.run('UPDATE auth_limits SET hits = hits - 1 WHERE key = ? AND hits > 0', [key]);
+    if (hits > max) {
+      // Refusé par ce compteur : l'essai n'a pas eu lieu pour les précédents.
+      await refund();
+      throw tooManyAttempts(resetAt);
     }
-  };
+    taken.push(key);
+  }
+  return refund;
+}
+
+// Repart de zéro pour ce visiteur, une fois son identité prouvée par email.
+export async function clearAttempts(req, limit, device) {
+  for (const key of ownKeys(req, limit, device)) await db.run('DELETE FROM auth_limits WHERE key = ?', [key]);
 }
 
 function tooManyAttempts(resetAt) {

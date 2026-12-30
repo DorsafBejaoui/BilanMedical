@@ -14,7 +14,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { Resend } from 'resend';
 import db from './db/index.js';
-import { EMAIL_LIMIT, PASSWORD_LIMIT, takeAttempt } from './limits.js';
+import { EMAIL_LIMIT, PASSWORD_LIMIT, clearAttempts, takeAttempt } from './limits.js';
 
 const router = Router();
 
@@ -222,7 +222,9 @@ router.post('/', async (req, res) => {
       [hash, new Date().toISOString(), row.id, tokenHash]
     );
     if (!changes) return res.status(400).json({ error: 'Lien invalide ou expiré' });
-    // Le lien reçu par email vaut preuve : cet appareil devient connu.
+    // Le lien reçu par email vaut preuve : cet appareil devient connu, et ses
+    // essais ratés sont oubliés.
+    await clearAttempts(req, PASSWORD_LIMIT, knownDevice(req));
     res.setHeader('Set-Cookie', deviceCookie(req));
     return res.json({ ok: true });
   }

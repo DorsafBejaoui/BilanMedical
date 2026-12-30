@@ -113,6 +113,30 @@ test('essais répartis sur beaucoup d’adresses : arrêtés, sans bloquer un ap
   assert.equal((await login(PASSWORD, { ip: '203.0.113.1' })).status, 200);
 });
 
+test('un inconnu sur la même adresse ne bloque pas un appareil connu', async () => {
+  const known = device(await login(PASSWORD));
+  await times(12, () => login('faux'));
+  assert.equal((await login(PASSWORD)).status, 429);
+  assert.equal((await login(PASSWORD, { cookie: known })).status, 200);
+});
+
+test('insister pendant un blocage général n’use pas les essais de l’adresse', async () => {
+  await times(50, (i) => login('faux', { ip: `198.51.100.${i}` }));
+  assert.deepEqual(statuses(await times(12, () => login(PASSWORD, { ip: '203.0.113.1' }))), { 429: 12 });
+  await db.run('UPDATE auth_limits SET reset_at = ? WHERE hits >= 50', [Date.now() - 1]);
+  assert.equal((await login(PASSWORD, { ip: '203.0.113.1' })).status, 200);
+});
+
+test('après une réinitialisation, on peut se connecter tout de suite', async (t) => {
+  const emails = fakeEmails(t);
+  const known = device(await login(PASSWORD));
+  await times(12, () => login('faux', { cookie: known }));
+  assert.equal((await login(PASSWORD, { cookie: known })).status, 429);
+  await forgot({ cookie: known });
+  assert.equal((await reset(lastToken(emails), NEW_PASSWORD, { cookie: known })).status, 200);
+  assert.equal((await login(NEW_PASSWORD, { cookie: known })).status, 200);
+});
+
 test('la preuve d’appareil connu ne donne ni accès, ni essais illimités', async () => {
   const known = device(await login(PASSWORD));
   assert.equal(await access(known), 401);
