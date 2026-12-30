@@ -104,7 +104,7 @@ test('une erreur donne toujours une réponse lisible', async () => {
   }
 });
 
-test('sauvegarde : contient toutes les tables, sauf le mot de passe du site', async () => {
+test('sauvegarde : contient toutes les tables, sauf celles de la connexion au site', async () => {
   const { status, body } = await call('GET', '/export');
   assert.equal(status, 200);
   const tables = (await db.all(ON_POSTGRES
@@ -112,7 +112,7 @@ test('sauvegarde : contient toutes les tables, sauf le mot de passe du site', as
     : "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")).map((t) => t.name);
   assert.deepEqual(
     Object.keys(body.data).sort(),
-    tables.filter((t) => t !== 'site_auth').sort(),
+    tables.filter((t) => !['site_auth', 'auth_limits'].includes(t)).sort(),
     'nouvelle table : ajoutez-la dans server/src/exportData.js'
   );
   assert.ok(body.data.profiles.some((p) => p.id === profile));

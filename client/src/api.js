@@ -20,8 +20,10 @@ let isWeb = false;
 
 async function fail(res, path) {
   const msg = await res.json().catch(() => ({}));
-  if (res.status === 401 && !path.startsWith('/auth')) window.dispatchEvent(new Event(SESSION_EXPIRED));
-  throw new Error(msg.error || (res.status === 413 ? 'Fichier trop volumineux' : `Erreur ${res.status}`));
+  // Sur /auth, un 401 peut aussi vouloir dire « mauvais mot de passe ».
+  if (res.status === 401 && (msg.reason === 'session' || !path.startsWith('/auth'))) window.dispatchEvent(new Event(SESSION_EXPIRED));
+  const fallback = { 413: 'Fichier trop volumineux', 429: 'Trop de tentatives. Réessayez dans quelques minutes.' };
+  throw new Error(msg.error || fallback[res.status] || `Erreur ${res.status}`);
 }
 
 async function request(path, options = {}) {

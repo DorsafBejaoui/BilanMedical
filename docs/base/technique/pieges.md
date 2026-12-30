@@ -38,7 +38,7 @@ Le `postinstall` de la racine compile `better-sqlite3` pour **Electron**, alors 
 - Pour un message destiné à l'utilisatrice : `throw badRequest('…')`. Pour un nombre facultatif : `optionalNumber(valeur, nom)`.
 - Ne jamais écrire le contenu d'une requête dans les journaux : données médicales.
 - Express décode déjà `req.params` : pas de `decodeURIComponent` en plus (cassait les marqueurs en « % »).
-- Postgres renvoie les `COUNT(*)` en **texte** : entourer de `Number(…)`.
+- Postgres renvoie les `COUNT(*)` et les colonnes `BIGINT` en **texte** : entourer de `Number(…)`.
 
 ## Fonctionnement trompeur
 

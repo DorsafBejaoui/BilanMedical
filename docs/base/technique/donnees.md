@@ -13,6 +13,7 @@ profiles ─┬─ blood_tests ── blood_results
           ├─ measurements        (écran inaccessible)
           └─ bilans              (écran inaccessible)
 site_auth   (mot de passe du site ; une ligne ; inutilisée en local)
+auth_limits (compteurs de tentatives de connexion ; inutilisée en local)
 ```
 
 - Toute donnée personnelle porte un `profile_id` (`blood_results` passe par `blood_test_id`). Suppressions en cascade.
@@ -27,7 +28,7 @@ site_auth   (mot de passe du site ; une ligne ; inutilisée en local)
 3. La liste des champs autorisés dans `index.js` (`crudRouter`, `PROFILE_FIELDS`, `RADIO_FIELDS`) ou `profiles.js` ; sinon le champ est ignoré en silence.
 4. L'écran.
 
-`schema.sql` permet de recréer la base entière. La RLS (protection par ligne) est active sur les 12 tables, sans règle : seul le serveur, par sa connexion directe, lit les données. **Toute nouvelle table doit avoir la RLS activée.**
+`schema.sql` permet de recréer la base entière. La RLS (protection par ligne) est active sur les 13 tables, sans règle : seul le serveur, par sa connexion directe, lit les données. **Toute nouvelle table doit avoir la RLS activée.**
 
 `npm run test:web` compare les colonnes des deux bases et vérifie la RLS ; les tests signalent aussi une table oubliée dans la sauvegarde ou dans le contrôle de cloisonnement. Ils ne voient **pas** la base Supabase réelle : appliquer la migration reste une étape à la main.
 

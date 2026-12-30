@@ -1,5 +1,6 @@
 // Sauvegarde téléchargeable : toutes les données de tous les profils.
-// La table site_auth (mot de passe du site) n'est volontairement PAS exportée.
+// Les tables de connexion au site (site_auth, auth_limits) ne sont volontairement
+// PAS exportées.
 import db from './db/index.js';
 
 const TABLES = [

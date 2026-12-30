@@ -45,6 +45,9 @@ export function errorHandler(err, req, res, next) {
   if (err.expose && err.status === 400 && !err.type) {
     return res.status(400).json({ error: err.message });
   }
+  if (err.expose && err.status === 429) {
+    return res.status(429).set('Retry-After', String(err.retryAfter)).json({ error: err.message });
+  }
   if (err.code === 'LIMIT_FILE_SIZE' || err.type === 'entity.too.large') {
     return res.status(413).json({ error: 'Fichier ou texte trop volumineux' });
   }

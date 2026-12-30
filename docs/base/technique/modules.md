@@ -11,7 +11,7 @@
 | Médicaments `/medicaments` | `Medicaments.jsx` | `crud.js` | `medications` |
 | Rendez-vous `/rendez-vous` | `RendezVous.jsx` | `crud.js` | `appointments` |
 | Résumés médicaux `/resumes` | `Resumes.jsx` | `crud.js` | `summaries` |
-| Mon profil `/profil` | `Profil.jsx` | `/api/profile`, `/api/profile/activities`, `auth.js` | `profiles`, `profile_activities`, `site_auth` |
+| Mon profil `/profil` | `Profil.jsx` | `/api/profile`, `/api/profile/activities`, `auth.js` | `profiles`, `profile_activities`, `site_auth`, `auth_limits` |
 
 ## Ce qui n'est pas évident
 
