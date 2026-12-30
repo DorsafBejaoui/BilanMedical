@@ -1,5 +1,7 @@
 # Audit de performance — Suivi Ma Santé
 
+> **Mise à jour du 30 décembre 2026.** Les mesures ci-dessous portent sur le code d'avant la fusion des correctifs (commit `27ab4be`). La branche de production contient depuis : C1 (région `cdg1`, confirmée sur le déploiement), C2 (exclusion `@napi-rs/canvas*`), C3 (liste des bilans en 2 requêtes), C4 (appels de démarrage en parallèle), C5 (cache de `/assets/`) et C7 (une seule fonction). Les gains n'ont pas été mesurés à nouveau sur le site.
+
 Date : 29 décembre 2026. Périmètre : performance uniquement. Rien n'a été corrigé ni modifié sur Vercel ou Supabase.
 
 Étiquettes utilisées : **[M]** mesuré, **[E]** estimé (calcul à partir de mesures et d'hypothèses), **[S]** supposé (non vérifié).
