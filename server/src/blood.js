@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import multer from 'multer';
-import pdfParse from 'pdf-parse/lib/pdf-parse.js';
 import db from './db/index.js';
 import { CATALOG } from './catalog.js';
 import { getInsight } from './insights.js';
 import { optionalNumber } from './errors.js';
+import { readPdfText } from './pdfText.js';
 
 const router = Router();
 const upload = multer({
@@ -439,8 +439,7 @@ router.post('/import', upload.single('file'), async (req, res) => {
 
   let text = '';
   try {
-    const data = await pdfParse(req.file.buffer);
-    text = (data.text || '').trim();
+    text = await readPdfText(req.file.buffer);
   } catch {
     // Structure PDF non conforme pour pdf-parse : on retente via l'OCR ci-dessous.
   }

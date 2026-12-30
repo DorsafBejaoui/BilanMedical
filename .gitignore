@@ -8,3 +8,5 @@ data/*.db
 data/*.db-*
 *.traineddata
 migration/export*.json
+# Sauvegarde téléchargée depuis Mon profil (données médicales)
+suivi-ma-sante-*.json

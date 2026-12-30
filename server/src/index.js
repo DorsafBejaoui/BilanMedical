@@ -1,7 +1,6 @@
 import express from 'express';
 import { apiNotFound, errorHandler } from './errors.js';
 import multer from 'multer';
-import pdfParse from 'pdf-parse/lib/pdf-parse.js';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { existsSync } from 'fs';
@@ -13,6 +12,7 @@ import { buildSynthesis } from './synthesis.js';
 import { buildContext } from './context.js';
 import { annotateReport, annotateReports } from './reportSummary.js';
 import { exportData } from './exportData.js';
+import { readPdfText } from './pdfText.js';
 import authRouter, { requireSession } from './auth.js';
 
 // En dessous de ce nombre de caractères utiles, un PDF est considéré comme un
@@ -248,8 +248,7 @@ app.post('/api/radiology/import', radioUpload.single('file'), async (req, res) =
 
   let text = '';
   try {
-    const parsed = await pdfParse(req.file.buffer);
-    text = (parsed.text || '').trim();
+    text = await readPdfText(req.file.buffer);
   } catch {
     // Structure PDF non conforme pour pdf-parse : on retente via l'OCR ci-dessous
     // (le rendu image + Tesseract est plus tolérant que l'extraction de texte natif).
